@@ -1,0 +1,12 @@
+# data and large files stay out of git
+data/
+outputs/
+*.h5
+*.tgz
+*.zip
+*.pth
+*.pth.tar
+# python / jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
