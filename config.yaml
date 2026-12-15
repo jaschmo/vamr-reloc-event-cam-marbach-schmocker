@@ -1,0 +1,33 @@
+# Central settings for the whole pipeline. Each group member can adapt the paths.
+sequence: 01_peanuts_light
+data_dir: ~/data/eds/01_peanuts_light
+calib_file: ~/data/eds/calib_01/camchain-mediajaviJAVISdatasetshwdscalibratione2kalibr.yaml
+output_dir: outputs/01_peanuts_light
+
+# Map / query split of the RGB frames (frame indices)
+split:
+  map_stride: 10      # every 10th frame goes into the map
+  query_offset: 5     # queries start at frame 5 ...
+  query_stride: 10    # ... and take every 10th frame -> each query lies halfway between two map frames
+
+# hloc settings (names from hloc's extract_features.confs / match_features.confs)
+features:
+  local: superpoint_aachen
+  global: netvlad
+  matcher: superpoint+lightglue
+  num_sequential_pairs: 5    # each map image is matched to its next 5 map images in time
+  num_retrieval_pairs: 10    # plus its 10 most similar map images (NetVLAD), for loop closures
+
+# Localization (hloc localize_sfm)
+localization:
+  num_retrieved: 10      # map images retrieved per query
+  ransac_thresh_px: 12   # PnP-RANSAC inlier threshold
+
+# Evaluation: recall at (translation [m], rotation [deg]) thresholds
+evaluation:
+  thresholds: [[0.02, 1.0], [0.05, 2.0], [0.10, 5.0]]   # last one = the threshold of paper [1]
+  results_csv: results/results.csv                       # one row per experiment, tracked in git
+
+# Ground truth
+gt:
+  max_gap_s: 0.05     # GT is not interpolated across gaps larger than this (mocap dropouts)

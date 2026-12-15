@@ -1,0 +1,2 @@
+experiment,sequence,query,global_feat,local_feat,matcher,map_stride,num_queries,num_localized,median_t_cm,median_r_deg,recall_2cm_1deg,recall_5cm_2deg,recall_10cm_5deg
+WP1_frames,01_peanuts_light,rgb_frames,netvlad,superpoint_aachen,superpoint+lightglue,10,186,186,0.5602236161778071,0.29903649952206257,88.70967741935483,91.93548387096774,94.6236559139785
