@@ -11,6 +11,8 @@ What it does
    window that ends at or before the query timestamp. The image's own timestamp (time of the
    last event in that window) is written to timestamps.txt; evaluate against the ground truth
    at THAT time, not at the query frame time (they differ by up to one window, ~8 ms).
+   Queries before the first complete window or after the last event get no image (skipped,
+   reported in the summary); localize_queries.py only uses the images listed in timestamps.txt.
 
 Usage
 -----
@@ -119,6 +121,8 @@ def main():
     out = cfg["output_dir"] / "e2vid"
     img_dir = out / "images"
     img_dir.mkdir(parents=True, exist_ok=True)
+    for old in img_dir.glob("*.png"):       # images of skipped queries must not survive a re-run
+        old.unlink()
 
     # --- queries: names + timestamps, sorted by time --------------------------------------------
     names, times = load_frames(cfg["data_dir"])
@@ -134,6 +138,14 @@ def main():
                          bool(ecfg["auto_hdr"]))
     n = int(width * height * float(ecfg["num_events_per_pixel"]))
     print(f"[e2vid] sensor {width}x{height}, {n} events per window, {len(queries)} queries")
+
+    # Queries after the last event have no event data at all (in EDS the event stream can stop
+    # up to ~0.8 s before the last frame); reusing the last image would not test anything new.
+    with h5py.File(cfg["data_dir"] / "events.h5", "r") as f:
+        t_last_event = float(f["t"][-1])
+    no_events = [q for (_, q), tq in zip(queries, t_query_us) if tq > t_last_event]
+    queries = [q for q, tq in zip(queries, t_query_us) if tq <= t_last_event]
+    t_query_us = t_query_us[t_query_us <= t_last_event]
 
     # --- run through the stream -----------------------------------------------------------------
     rows, skipped = [], []
@@ -159,7 +171,8 @@ def main():
         if num_windows % 500 == 0:
             print(f"[e2vid] {num_windows} windows, t = {(t_end - t_start) / 1e6:.1f} s, "
                   f"{qi}/{len(queries)} queries saved")
-    while qi < len(queries) and prev is not None:          # queries after the last full window
+    # queries between the end of the last FULL window and the last event (< one window)
+    while qi < len(queries) and prev is not None:
         rows.append(save(img_dir, queries[qi], prev))
         qi += 1
 
@@ -174,7 +187,8 @@ def main():
     dur_ms = np.array([d for _, _, d in rows])
     print(f"[e2vid] {num_windows} windows in {run_s:.1f} s ({1e3 * run_s / max(num_windows, 1):.1f} ms per window, "
           f"incl. reading events)")
-    print(f"[e2vid] saved {len(rows)} images, skipped {len(skipped)} {skipped[:3]}")
+    print(f"[e2vid] saved {len(rows)} images, skipped {len(skipped)} before the first full window "
+          f"{skipped[:3]}, skipped {len(no_events)} after the last event (no events) {no_events}")
     print(f"[e2vid] window duration median {np.median(dur_ms):.1f} ms (min {dur_ms.min():.1f}, max {dur_ms.max():.1f})")
     print(f"[e2vid] query time - image time: median {np.median(lag_ms):.1f} ms, max {lag_ms.max():.1f} ms")
     first = (rows[0][1] - t_start / 1e6) if rows else float("nan")

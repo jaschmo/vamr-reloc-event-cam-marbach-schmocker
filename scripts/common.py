@@ -187,17 +187,35 @@ def summarize(t_err, r_err, thresholds):
     return out
 
 
-def append_results_row(csv_path, row):
-    """Append one experiment to a CSV (creates header on first use)."""
+RESULT_KEY = ("experiment", "sequence", "query", "global_feat", "local_feat", "matcher", "map_stride")
+
+
+def upsert_results_row(csv_path, row, key=RESULT_KEY):
+    """Write one experiment to the results CSV, replacing an earlier row with the same key.
+
+    The CSV therefore always holds the latest result per experiment (re-runs don't duplicate).
+    A replaced row keeps its position; a new row is appended. Creates the file on first use.
+    """
     import csv
     csv_path = Path(csv_path)
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    new = not csv_path.exists()
-    with open(csv_path, "a", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(row.keys()))
-        if new:
-            w.writeheader()
-        w.writerow(row)
+    rows, fields = [], list(row.keys())
+    if csv_path.exists():
+        with open(csv_path, newline="") as f:
+            r = csv.DictReader(f)
+            rows = [x for x in r if any(v for v in x.values())]   # drop empty lines
+            fields = list(r.fieldnames or []) + [k for k in row if k not in (r.fieldnames or [])]
+    new = {k: str(v) for k, v in row.items()}
+    same = [i for i, x in enumerate(rows) if all(x.get(k) == new[k] for k in key)]
+    if same:
+        rows[same[0]] = new
+        rows = [x for i, x in enumerate(rows) if i not in same[1:]]
+    else:
+        rows.append(new)
+    with open(csv_path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields, restval="")
+        w.writeheader()
+        w.writerows(rows)
 
 
 def load_alignment(path):

@@ -13,7 +13,7 @@ Outputs (in output_dir, <kind> = value of --query):
     pairs-query-<kind>.txt, query matches, results_<kind>.txt (hloc poses)
     queries_<kind>.csv                 per-query times, errors and inliers
     errors_<kind>.png                  error over time + cumulative error curves
-    results/results.csv                one summary row appended (tracked in git)
+    results/results.csv                one summary row per experiment, replaced on re-runs (in git)
 """
 import argparse
 import csv
@@ -27,7 +27,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from hloc import extract_features, localize_sfm, match_features, pairs_from_retrieval
 
-from common import (GroundTruth, append_results_row, gt_camera_poses, load_alignment, load_calib,
+from common import (GroundTruth, upsert_results_row, gt_camera_poses, load_alignment, load_calib,
                     load_config, load_frames, pose_errors, sfm_to_world, summarize)
 
 EVENT_KINDS = ("e2vid",)          # later: "event_frame", "time_surface", "highpass"
@@ -207,7 +207,7 @@ def main():
             w.writerow([n, fr, f"{tq:.6f}", f"{ti:.6f}", f"{lag:.3f}", int(ok), ni,
                         f"{te*100:.3f}", f"{re:.3f}"])
 
-    append_results_row(cfg["evaluation"]["results_csv"], dict(
+    upsert_results_row(cfg["evaluation"]["results_csv"], dict(
         experiment=spec.experiment, sequence=cfg["sequence"],
         query="rgb_frames" if spec.kind == "frames" else spec.kind,
         global_feat=fc["global"], local_feat=fc["local"], matcher=fc["matcher"],
@@ -231,7 +231,7 @@ def main():
     fig.suptitle(f"{spec.experiment} {cfg['sequence']}: {spec.kind} queries")
     fig.tight_layout()
     fig.savefig(out / f"errors_{spec.kind}.png", dpi=120)
-    print(f"[done] per-query errors in {out / f'queries_{spec.kind}.csv'}, summary appended to "
+    print(f"[done] per-query errors in {out / f'queries_{spec.kind}.csv'}, summary written to "
           f"{cfg['evaluation']['results_csv']}")
 
 
