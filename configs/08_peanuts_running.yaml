@@ -1,0 +1,5 @@
+# 08_peanuts_running: only what differs from base.yaml
+base: base.yaml
+sequence: 08_peanuts_running
+data_dir: ~/data/eds/08_peanuts_running
+output_dir: outputs/08_peanuts_running

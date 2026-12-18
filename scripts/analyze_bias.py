@@ -10,7 +10,7 @@ Follow-up checks, which calibration parameter could cause the bias:
   7. 2-fold cross-validated bias correction: how much of the E2VID-vs-frames gap is a fixed offset
 
 Run from the repository root, after localize_queries.py --query frames / --query e2vid:
-    python scripts/analyze_bias.py --config config.yaml
+    python scripts/analyze_bias.py --config configs/01_peanuts_light.yaml
 
 Analysis only: reads the per-query CSVs and the hloc logs, changes nothing else.
 Output: printed tables, <output_dir>/bias_analysis.png and
@@ -140,7 +140,7 @@ def to_json(x):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default="config.yaml")
+    ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
     args = ap.parse_args()
 
     cfg = load_config(args.config)

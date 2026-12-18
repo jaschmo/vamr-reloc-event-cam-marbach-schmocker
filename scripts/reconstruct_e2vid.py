@@ -14,7 +14,7 @@ What it does
 
 Usage
 -----
-    python scripts/reconstruct_e2vid.py --config config.yaml [--preview]
+    python scripts/reconstruct_e2vid.py --config configs/01_peanuts_light.yaml [--preview]
 
 Optional config section (defaults are used if it is missing):
     e2vid:
@@ -110,7 +110,7 @@ class E2VIDRunner:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--config", default="config.yaml")
+    ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
     ap.add_argument("--preview", action="store_true", help="save preview.png (E2VID next to RGB frames)")
     args = ap.parse_args()
 

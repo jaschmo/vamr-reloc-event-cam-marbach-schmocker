@@ -6,9 +6,30 @@ import yaml
 from scipy.spatial.transform import Rotation, Slerp
 
 
-def load_config(path="config.yaml"):
+def _merge(base, override):
+    """Recursive dict merge: values in override win, nested dicts are merged key by key."""
+    out = dict(base)
+    for k, v in override.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def _load_yaml_with_base(path):
+    """A config may name `base: <file>` (relative to itself); its own keys override the base."""
+    path = Path(path)
     with open(path) as f:
-        cfg = yaml.safe_load(f)
+        cfg = yaml.safe_load(f) or {}
+    base = cfg.pop("base", None)
+    return _merge(_load_yaml_with_base(path.parent / base), cfg) if base else cfg
+
+
+def load_config(path):
+    """Load a per-sequence config (e.g. configs/01_peanuts_light.yaml) merged onto its base."""
+    cfg = _load_yaml_with_base(path)
+    missing = [k for k in ("sequence", "data_dir", "calib_file", "output_dir") if k not in cfg]
+    if missing:
+        raise KeyError(f"{path}: missing {missing} (use a per-sequence config, not base.yaml)")
+    cfg["config_file"] = Path(path)
     cfg["data_dir"] = Path(cfg["data_dir"]).expanduser()
     cfg["calib_file"] = Path(cfg["calib_file"]).expanduser()
     cfg["output_dir"] = Path(cfg["output_dir"]).expanduser()

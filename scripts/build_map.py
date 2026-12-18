@@ -1,7 +1,7 @@
 """WP1: build the map from RGB frames with hloc/COLMAP and align it to ground truth.
 
 Run from the repository root:
-    python scripts/build_map.py --config config.yaml
+    python scripts/build_map.py --config configs/01_peanuts_light.yaml
 
 Outputs (in output_dir):
     map_list.txt, query_list.txt   frame split
@@ -53,7 +53,7 @@ def make_pairs(map_names, retrieval_path, n_seq, out_path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default="config.yaml")
+    ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
     ap.add_argument("--rebuild", action="store_true", help="reconstruct even if sfm/ exists")
     args = ap.parse_args()
 

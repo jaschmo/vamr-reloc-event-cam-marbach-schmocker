@@ -2,8 +2,8 @@
 
 Run from the repository root, after build_map.py (and, for event-based queries, after the
 script that creates <output_dir>/<kind>/images/, e.g. reconstruct_e2vid.py):
-    python scripts/localize_queries.py --config config.yaml --query frames
-    python scripts/localize_queries.py --config config.yaml --query e2vid
+    python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query frames
+    python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query e2vid
 
 Everything that differs between query types lives in query_spec() (image folder + names,
 intrinsics, ground-truth pose). Retrieval, matching, PnP, alignment and evaluation are the
@@ -112,7 +112,7 @@ def check_event_extrinsics(gt, spec, T_body_rgb, T_ev_rgb, k=5):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default="config.yaml")
+    ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
     ap.add_argument("--query", default="frames", choices=QUERY_KINDS, help="query image type")
     args = ap.parse_args()
 

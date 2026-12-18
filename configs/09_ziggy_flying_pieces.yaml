@@ -1,0 +1,5 @@
+# 09_ziggy_flying_pieces: only what differs from base.yaml
+base: base.yaml
+sequence: 09_ziggy_flying_pieces
+data_dir: ~/data/eds/09_ziggy_flying_pieces
+output_dir: outputs/09_ziggy_flying_pieces

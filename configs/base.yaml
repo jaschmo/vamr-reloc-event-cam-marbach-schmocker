@@ -1,8 +1,8 @@
-# Central settings for the whole pipeline. Each group member can adapt the paths.
-sequence: 01_peanuts_light
-data_dir: ~/data/eds/01_peanuts_light
+# Settings shared by ALL sequences, so their results are comparable.
+# Per-sequence files (configs/<sequence>.yaml) set `base: base.yaml` and add only
+# sequence, data_dir and output_dir. Each group member can adapt the paths.
+# All EDS sequences used here (00, 01, 08, 09) belong to calibration calib_01 (EDS website).
 calib_file: ~/data/eds/calib_01/camchain-mediajaviJAVISdatasetshwdscalibratione2kalibr.yaml
-output_dir: outputs/01_peanuts_light
 
 # Map / query split of the RGB frames (frame indices)
 split:
