@@ -23,6 +23,15 @@ localization:
   num_retrieved: 10      # map images retrieved per query
   ransac_thresh_px: 12   # PnP-RANSAC inlier threshold
 
+# Event window for all event query types (E2VID and the simple event images), overridable with
+# --window count:<events per pixel> | time:<ms>. Its tag (n0.35, t10ms) names the output folder
+# outputs/<seq>/<kind>_<tag>/ and the `window` column in results.csv.
+events:
+  window:
+    mode: count              # count: fixed number of events, time: fixed duration
+    events_per_pixel: 0.35   # count mode: N = width * height * 0.35 (E2VID's default)
+    # duration_ms: 10        # time mode
+
 # Evaluation: recall at (translation [m], rotation [deg]) thresholds
 evaluation:
   thresholds: [[0.02, 1.0], [0.05, 2.0], [0.10, 5.0]]   # last one = the threshold of paper [1]

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Full pipeline for one sequence: map -> E2VID -> localize RGB frames -> localize E2VID images.
+# Full pipeline for one sequence: map -> E2VID -> localize RGB frames -> localize E2VID images
+# -> simple event images (event frame, time surface, high-pass) and their localization -> comparison.
+# All event types use the window of events.window in the config.
 #
 # Usage (from anywhere):
-#     scripts/run_sequence.sh configs/01_peanuts_light.yaml
-#     PYTHON=~/miniconda3/envs/vamr/bin/python scripts/run_sequence.sh configs/00_peanuts_dark.yaml
+#     VAMR_RUN=jan scripts/run_sequence.sh configs/01_peanuts_light.yaml
+#     VAMR_RUN=elias PYTHON=~/miniconda3/envs/vamr/bin/python scripts/run_sequence.sh configs/00_peanuts_dark.yaml
 #
 # Stops at the first failing step. Everything (stdout + stderr) is also written to
 # <output_dir>/run_sequence_<date-time>.log. The config path is taken relative to the repository
@@ -25,6 +27,11 @@ if ! "$PYTHON" -c "import hloc, pycolmap, torch" 2>/dev/null; then
     echo "PYTHON=~/miniconda3/envs/vamr/bin/python" >&2
     exit 2
 fi
+if [[ -z ${VAMR_RUN:-} ]]; then
+    echo "set VAMR_RUN to a short label of who/where runs this, e.g. VAMR_RUN=jan $0 $CONFIG" >&2
+    echo "(the run column of results/results.csv: a run only replaces its own rows)" >&2
+    exit 2
+fi
 export PYTHONUNBUFFERED=1    # keep python output and step headers in order in the log
 
 OUT=$("$PYTHON" -c "import sys; sys.path.insert(0, 'scripts'); from common import load_config; \
@@ -40,6 +47,7 @@ echo "=== run_sequence.sh $CONFIG"
 echo "    started   $(date '+%Y-%m-%d %H:%M:%S')"
 echo "    git       $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet 2>/dev/null || echo ' (with uncommitted changes)')"
 echo "    python    $(command -v "$PYTHON")"
+echo "    run       $VAMR_RUN"
 echo "    output    $OUT"
 echo "    log       $LOG"
 
@@ -57,6 +65,11 @@ run_step "build_map"         "$PYTHON" scripts/build_map.py         --config "$C
 run_step "reconstruct_e2vid" "$PYTHON" scripts/reconstruct_e2vid.py --config "$CONFIG" --preview
 run_step "localize_frames"   "$PYTHON" scripts/localize_queries.py  --config "$CONFIG" --query frames
 run_step "localize_e2vid"    "$PYTHON" scripts/localize_queries.py  --config "$CONFIG" --query e2vid
+run_step "event_images"      "$PYTHON" scripts/make_event_images.py --config "$CONFIG" --kind all --preview
+for KIND in event_frame time_surface highpass; do
+    run_step "localize_$KIND" "$PYTHON" scripts/localize_queries.py --config "$CONFIG" --query $KIND
+done
+run_step "compare"           "$PYTHON" scripts/compare_queries.py   --config "$CONFIG"
 
 echo
 echo "=== all steps done in $((SECONDS / 60)) min $((SECONDS % 60)) s"

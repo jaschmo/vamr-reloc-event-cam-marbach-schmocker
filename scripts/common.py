@@ -58,6 +58,36 @@ def load_calib(calib_file):
     return cam(c["cam0"]), cam(c["cam1"]), T_ev_rgb
 
 
+WINDOW_DEFAULT = dict(mode="count", events_per_pixel=0.35)
+
+
+def event_window(cfg, override=None):
+    """Event window setting -> dict(mode, value, tag).
+
+    From the config section events.window, or from a command-line override:
+        count:<events per pixel>   e.g. count:0.35  -> N = width * height * 0.35 events (tag n0.35)
+        time:<milliseconds>        e.g. time:10     -> fixed 10 ms windows               (tag t10ms)
+    The tag names the output folder and the results row, so every window setting is kept apart.
+    """
+    if override:
+        mode, _, value = override.partition(":")
+        w = {"mode": mode, "events_per_pixel" if mode == "count" else "duration_ms": float(value)}
+    else:
+        w = dict(cfg.get("events", {}).get("window") or WINDOW_DEFAULT)
+    if w["mode"] == "count":
+        v = float(w["events_per_pixel"])
+        return dict(mode="count", value=v, tag=f"n{v:g}")
+    if w["mode"] == "time":
+        v = float(w["duration_ms"])
+        return dict(mode="time", value=v, tag=f"t{v:g}ms")
+    raise ValueError(f"unknown window mode {w['mode']!r} (use count:<events per pixel> or time:<ms>)")
+
+
+def query_name(kind, window=None):
+    """Name of one query setting, used for its folder and files: 'frames' or e.g. 'e2vid_n0.35'."""
+    return kind if kind == "frames" else f"{kind}_{window['tag']}"
+
+
 def load_frames(data_dir):
     """Frame names and timestamps [s] from images/timestamps.txt."""
     names, times = [], []
@@ -187,14 +217,30 @@ def summarize(t_err, r_err, thresholds):
     return out
 
 
-RESULT_KEY = ("experiment", "sequence", "query", "global_feat", "local_feat", "matcher", "map_stride")
+RESULT_KEY = ("run", "experiment", "sequence", "query", "window", "global_feat", "local_feat",
+              "matcher", "map_stride")
+
+
+def run_label():
+    """Who/where produced a result: environment variable VAMR_RUN, e.g. elias, jan, jan_colab.
+
+    Part of the results key, so a run only ever replaces its OWN earlier rows, never those of
+    another person or machine. Required: no result row without a label.
+    """
+    import os
+    label = os.environ.get("VAMR_RUN", "").strip()
+    if not label or any(c in label for c in ", \t\n"):
+        raise RuntimeError("set VAMR_RUN to a short label of who/where runs this (e.g. "
+                           "`export VAMR_RUN=jan`); it goes into the `run` column of results.csv")
+    return label
 
 
 def upsert_results_row(csv_path, row, key=RESULT_KEY):
     """Write one experiment to the results CSV, replacing an earlier row with the same key.
 
-    The CSV therefore always holds the latest result per experiment (re-runs don't duplicate).
-    A replaced row keeps its position; a new row is appended. Creates the file on first use.
+    The key includes `run`, so only rows of the same run label are ever replaced; rows of other
+    people/machines are kept. Re-runs don't duplicate. A replaced row keeps its position; a new
+    row is appended. Creates the file on first use.
     """
     import csv
     csv_path = Path(csv_path)

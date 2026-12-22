@@ -1,4 +1,5 @@
-"""Is the E2VID localization error systematic? Tests two hypotheses on queries_<kind>.csv.
+"""Is the localization error of event queries systematic? Tests two hypotheses on
+queries_<name>.csv of one event query type (default E2VID) against the RGB frames.
 
 (H1) calibration error in T_ev_rgb -> constant error VECTOR in the camera frame
 (H2) clock offset dt between events and frames/mocap -> error grows with camera speed
@@ -7,14 +8,16 @@ Follow-up checks, which calibration parameter could cause the bias:
   4. z error vs. scene depth (focal-length error: z error grows linearly with depth)
   5. principal-point offset that would produce the measured rotation bias
   6. gross failures: same queries for both types?
-  7. 2-fold cross-validated bias correction: how much of the E2VID-vs-frames gap is a fixed offset
+  7. 2-fold cross-validated bias correction: how much of the events-vs-frames gap is a fixed offset
 
-Run from the repository root, after localize_queries.py --query frames / --query e2vid:
+Run from the repository root, after localize_queries.py --query frames / --query <kind>:
     python scripts/analyze_bias.py --config configs/01_peanuts_light.yaml
+    python scripts/analyze_bias.py --config configs/01_peanuts_light.yaml --query time_surface --window time:20
 
 Analysis only: reads the per-query CSVs and the hloc logs, changes nothing else.
-Output: printed tables, <output_dir>/bias_analysis.png and
-        <output_dir>/bias_analysis.json (all numbers of sections 1-7, for citing in the report)
+Output (<name> = event query name, e.g. e2vid_n0.35): printed tables,
+        <output_dir>/bias_analysis_<name>.png and
+        <output_dir>/bias_analysis_<name>.json (all numbers of sections 1-7, for citing in the report)
 """
 import argparse
 import json
@@ -30,20 +33,19 @@ import pycolmap
 from scipy.spatial.transform import Rotation
 from scipy.stats import linregress, pearsonr, spearmanr
 
-from common import (GroundTruth, gt_camera_poses, load_alignment, load_config, load_frames,
-                    pose_errors, sfm_to_world, summarize)
-from localize_queries import query_spec   # same GT camera definition as the localization
+from common import (GroundTruth, event_window, gt_camera_poses, load_alignment, load_config,
+                    load_frames, pose_errors, sfm_to_world, summarize)
+from localize_queries import EVENT_KINDS, query_spec   # same GT camera definition as the localization
 
-KINDS = ("frames", "e2vid")
 SPEED_H = 0.01          # [s] half step of the central differences
 DT_RANGE_MS = np.arange(-20, 21)
 
 
-def load_queries(kind, out, s, R_a, t_a):
+def load_queries(name, out, s, R_a, t_a):
     """Successful queries of one type: names, image times, estimated camera-to-world poses."""
-    df = pd.read_csv(out / f"queries_{kind}.csv")
+    df = pd.read_csv(out / f"queries_{name}.csv")
     df = df[df.success == 1].reset_index(drop=True)
-    with open(out / f"results_{kind}.txt_logs.pkl", "rb") as f:
+    with open(out / f"results_{name}.txt_logs.pkl", "rb") as f:
         logs = pickle.load(f)["loc"]
     T_est = np.empty((len(df), 4, 4))
     for i, n in enumerate(df.name):
@@ -141,6 +143,8 @@ def to_json(x):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
+    ap.add_argument("--query", default="e2vid", choices=EVENT_KINDS, help="event query type")
+    ap.add_argument("--window", help="override events.window: count:<events per pixel> or time:<ms>")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
@@ -153,8 +157,10 @@ def main():
 
     rec = pycolmap.Reconstruction(out / "sfm")
     res = {}
-    for kind in KINDS:
-        spec = query_spec(kind, cfg, query_frames, t_frame, T_body_rgb)
+    window = event_window(cfg, args.window)
+    for kind in ("frames", args.query):
+        spec = query_spec(kind, cfg, query_frames, t_frame, T_body_rgb, window)
+        kind = spec.name                  # results are keyed by name, e.g. e2vid_n0.35
         T_body_cam = spec.T_body_cam
         df, T_est, logs = load_queries(kind, out, s, R_a, t_a)
         t = df.image_time_s.to_numpy()
@@ -176,6 +182,8 @@ def main():
     # the queries inside the middle recall threshold; the verdict uses that robust subset.
     dt_max, dr_max = cfg["evaluation"]["thresholds"][1]
     # everything printed below is also collected here and saved to bias_analysis.json
+    KINDS = tuple(res)                    # ("frames", event query name)
+    EV = KINDS[1]
     report = dict(sequence=cfg["sequence"], kinds=list(KINDS),
                   camera_frame="x right, y down, z forward; error = estimate relative to GT",
                   good_queries=f"successful and t_err < {dt_max*100:g} cm and r_err < {dr_max:g} deg",
@@ -280,15 +288,15 @@ def main():
     # ---- 6. gross failures --------------------------------------------------------------------
     print(f"\n=== 6. gross errors (outside {dt_max*100:g} cm / {dr_max:g} deg), by frame index ===")
     bad = {k: {frame_index(n) for n in r["df"].frame[~r["good"]]} for k, r in res.items()}
-    both = bad["frames"] & bad["e2vid"]
+    both = bad["frames"] & bad[EV]
     print(f"  frames ({len(bad['frames'])}): {sorted(bad['frames'])}")
-    print(f"  e2vid  ({len(bad['e2vid'])}): {sorted(bad['e2vid'])}")
+    print(f"  {EV} ({len(bad[EV])}): {sorted(bad[EV])}")
     print(f"  both ({len(both)}): {sorted(both)}")
     print(f"  only frames: {sorted(bad['frames'] - both)}")
-    print(f"  only e2vid:  {sorted(bad['e2vid'] - both)}")
+    print(f"  only {EV}: {sorted(bad[EV] - both)}")
     report["gross_errors"] = dict(
         frame_indices={k: sorted(v) for k, v in bad.items()}, both=sorted(both),
-        only_frames=sorted(bad["frames"] - both), only_e2vid=sorted(bad["e2vid"] - both))
+        only_frames=sorted(bad["frames"] - both), only_events=sorted(bad[EV] - both))
 
     # ---- 7. cross-validated bias correction ---------------------------------------------------
     print("\n=== 7. 2-fold cross-validated constant-offset correction (even/odd queries) ===")
@@ -308,10 +316,10 @@ def main():
             print(f"  {kind:<7} {label:<19} {sm['median_t_cm']:7.3f}cm {sm['median_r_deg']:7.3f}°  "
                   + "  ".join(f"{v:16.1f}%" for k, v in sm.items() if k.startswith("recall")))
     for label in ("none", "rotation", "rotation+position"):
-        gap_t = res["e2vid"]["cv"][label]["median_t_cm"] - res["frames"]["cv"][label]["median_t_cm"]
-        gap_r = res["e2vid"]["cv"][label]["median_r_deg"] - res["frames"]["cv"][label]["median_r_deg"]
-        print(f"  E2VID - frames gap after '{label}': {gap_t:+.3f} cm / {gap_r:+.3f} deg")
-        report["cv_bias_correction"].setdefault("e2vid_minus_frames_gap", {})[label] = dict(
+        gap_t = res[EV]["cv"][label]["median_t_cm"] - res["frames"]["cv"][label]["median_t_cm"]
+        gap_r = res[EV]["cv"][label]["median_r_deg"] - res["frames"]["cv"][label]["median_r_deg"]
+        print(f"  {EV} - frames gap after '{label}': {gap_t:+.3f} cm / {gap_r:+.3f} deg")
+        report["cv_bias_correction"].setdefault("events_minus_frames_gap", {})[label] = dict(
             median_t_cm=gap_t, median_r_deg=gap_r)
     report["cv_bias_correction"].update(
         method="2 folds = even/odd query index; constant offset estimated on the good queries of "
@@ -343,12 +351,12 @@ def main():
     ax[2].set(xlabel="dt [ms] (GT evaluated at image time + dt)", ylabel="median error")
     for a in ax:
         a.grid(alpha=.3); a.legend(fontsize=8)
-    fig.suptitle(f"{cfg['sequence']}: is the E2VID error systematic?")
+    fig.suptitle(f"{cfg['sequence']}: is the {EV} error systematic?")
     fig.tight_layout()
-    fig.savefig(out / "bias_analysis.png", dpi=120)
+    fig.savefig(out / f"bias_analysis_{EV}.png", dpi=120)
 
     # ---- verdict -------------------------------------------------------------------------------
-    e, f = res["e2vid"], res["frames"]
+    e, f = res[EV], res["frames"]
     i0 = np.where(DT_RANGE_MS == 0)[0][0]
     h1 = e["rot_b"]["ratio"] > 3 and (np.linalg.norm(e["rot_b"]["mean"])
                                       > 2 * np.linalg.norm(f["rot_b"]["mean"]))
@@ -357,25 +365,25 @@ def main():
           and abs(e["dt_best"]) >= 2 and gain > 0.1)
     print("\n=== summary ===")
     print(f"H1 (extrinsics): {'SUPPORTED' if h1 else 'not supported'} - without gross errors, "
-          f"E2VID mean rotation error {np.linalg.norm(e['rot_b']['mean']):.2f} deg = "
+          f"{EV} mean rotation error {np.linalg.norm(e['rot_b']['mean']):.2f} deg = "
           f"{e['rot_b']['ratio']:.0f}x its standard error, frames "
-          f"{np.linalg.norm(f['rot_b']['mean']):.2f} deg ({f['rot_b']['ratio']:.0f}x); E2VID mean "
+          f"{np.linalg.norm(f['rot_b']['mean']):.2f} deg ({f['rot_b']['ratio']:.0f}x); {EV} mean "
           f"position error {np.linalg.norm(e['pos_b']['mean']):.2f} cm "
           f"({e['pos_b']['ratio']:.0f}x), frames {np.linalg.norm(f['pos_b']['mean']):.2f} cm.")
     print(f"H2 (time offset): {'SUPPORTED' if h2 else 'not supported'} - Spearman(t_err, |v|) "
-          f"E2VID {e['corr']['v']:+.2f} vs frames {f['corr']['v']:+.2f}; best dt {e['dt_best']:+d} ms "
+          f"{EV} {e['corr']['v']:+.2f} vs frames {f['corr']['v']:+.2f}; best dt {e['dt_best']:+d} ms "
           f"lowers the median t_err by {gain*100:.0f} %.")
     ef, ff = e["depth_fit"], f["depth_fit"]
-    print(f"Focal length: z_err vs depth slope E2VID {ef.slope:+.2f} +- {ef.stderr:.2f} cm/m "
+    print(f"Focal length: z_err vs depth slope {EV} {ef.slope:+.2f} +- {ef.stderr:.2f} cm/m "
           f"(r {ef.rvalue:+.2f}), frames {ff.slope:+.2f} +- {ff.stderr:.2f} cm/m (r {ff.rvalue:+.2f}).")
     c0, c2 = e["cv"]["none"], e["cv"]["rotation+position"]
-    print(f"CV correction: E2VID median {c0['median_t_cm']:.2f} cm / {c0['median_r_deg']:.2f} deg -> "
+    print(f"CV correction: {EV} median {c0['median_t_cm']:.2f} cm / {c0['median_r_deg']:.2f} deg -> "
           f"{c2['median_t_cm']:.2f} cm / {c2['median_r_deg']:.2f} deg; frames "
           f"{f['cv']['none']['median_t_cm']:.2f} cm / {f['cv']['none']['median_r_deg']:.2f} deg.")
 
     report["verdict"] = dict(h1_calibration_bias=h1, h2_time_offset=h2)
-    (out / "bias_analysis.json").write_text(json.dumps(report, indent=2, default=to_json))
-    print(f"[done] {out / 'bias_analysis.png'}, {out / 'bias_analysis.json'}")
+    (out / f"bias_analysis_{EV}.json").write_text(json.dumps(report, indent=2, default=to_json))
+    print(f"[done] {out / f'bias_analysis_{EV}.png'}, {out / f'bias_analysis_{EV}.json'}")
 
 
 if __name__ == "__main__":

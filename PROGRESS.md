@@ -2,6 +2,150 @@
 
 Newest entry first. Short and factual; details are in the scripts' docstrings and in `results/`.
 
+## 2026-12-22 (Jan)
+
+### Supervisor's answers (Pablo, by email)
+These answer the questions listed under "Open" and "Decisions (until Pablo answers)" in Elias's
+entry of 2026-12-18.
+
+| Question | Answer | What it means for us |
+|---|---|---|
+| References [1]-[3] | Our guesses are right. | none |
+| Reference [6] for WP3 | **EI-Nexus** (Yi et al., WACV 2025, https://arxiv.org/abs/2410.21743). Code and pretrained checkpoints: https://github.com/ZhonghuaYi/EI-Nexus_official. Trained on MVSEC/EC, not EDS: expect a domain gap and report it. | WP3 can start. The report must discuss the domain gap (sensor DAVIS346 at 346x260 vs. EDS event camera at 640x480, other scenes, other event rate). |
+| Hand-eye (body-to-camera) | Our own estimate is fine; describe it in the report. | Describe the joint Sim(3) + T_body_cam fit (`refine_sim3_handeye` in `common.py`) in the method section. The comparison with the EDS hand-eye result is optional. |
+| Continuous E2VID | Fine if it only uses past events; say which we used. | Ours only uses past events: each query gets the image of the last window that ends before the query time. The baselines (event frame, time surface, high-pass) also use only the window ending at the query time. State this in the report. |
+| Map/query split | The interleaved split is fine; mention in the report that it is optimistic. | Report: every query lies halfway between two map frames (map every 10th frame, queries offset 5), so viewpoints are always close to the map: an optimistic setting. |
+| Choice of sequences | Good choice (00, 01, 08, 09). | Keep them. |
+
+### WP3: first facts about EI-Nexus (from the paper and the repository)
+- Code and checkpoints are public (GPL-3.0: clone and import from its own folder, as for E2VID;
+  do not copy its files into our repository). Relevant checkpoints: `MVSEC_EI_SP_MNN_Stage1.pth`
+  (event extractor, nearest-neighbour matching) and `MVSEC_EI_SP_LG_ft_Stage2.pth` (with
+  fine-tuned LightGlue, the paper's best variant).
+- Its image side is the original SuperPoint (`superpoint_v1.pth`), probably the same weights as
+  our map's hloc `superpoint_aachen` (still to check by comparing the files). If so, the event
+  descriptors are trained to match the descriptors in our map.
+- Event input: voxel grid with 16 time bins, normalized over the pixels with events; window 0.4 s
+  on MVSEC. Keypoints: top 1024, NMS radius 4, 4 px border. Expects undistorted (rectified)
+  events and images.
+- Planned: step 1 = event features + nearest-neighbour matching against the existing map (no new
+  map); step 2 = fine-tuned LightGlue with SuperPoint on the undistorted map images and new 3D
+  points triangulated on the existing poses; step 3 = same evaluation as WP2.
+
+## 2026-12-21 (Jan)
+
+### Done
+- **Event window is now a setting:** `events.window` in `configs/base.yaml` (`count` with events
+  per pixel, or `time` with ms), overridable with `--window count:0.35` / `--window time:20` in
+  every event script. Its tag is in the output folder (`outputs/<seq>/e2vid_n0.35/`), in all file
+  names (`queries_e2vid_n0.35.csv`, `bias_analysis_e2vid_n0.35.json`, ...) and in the new `window`
+  column of `results.csv` (part of the row key), so window sweeps for WP4 don't overwrite each
+  other. Existing rows got `n0.35` (E2VID) / empty (frames).
+- **`scripts/make_event_images.py`: the WP2 baselines** event frame, time surface and high-pass
+  (Scheerlinck 2018, events only), one image per query from the window ENDING at the query time.
+  ~40 s for all three on 01 (only the events before each query are read). Localized with
+  `localize_queries.py --query event_frame|time_surface|highpass`.
+- `scripts/event_io.py`: reads `events.h5` by time (binary search), so no full load (01 has 340 M
+  events). Checked: consecutive time windows lose/duplicate no events.
+- `scripts/compare_queries.py`: all query types of a sequence on the SAME queries (E2VID skips the
+  queries after the event stream) -> `comparison.{csv,png}`.
+- `analyze_bias.py --query <kind> [--window ...]` works for every event type.
+- `run_sequence.sh` also runs the baselines and the comparison.
+
+### For Elias: what changes for you and how to merge branch `wp2-baselines-colab`
+The branch is based on your last commit `e9b0b40`. Your scripts are edited, not replaced: same
+names, same options. Three things work differently, see below.
+
+**Your work is kept**
+- `results.csv` has a new column `run` (who/where produced a row), and it is part of the row key.
+  All your rows have `run=elias` and the same values as before. A run only replaces its OWN
+  earlier rows; Jan's 01 E2VID run is a separate row (`run=jan`). Colab rows (`run=jan_colab`)
+  are added with `scripts/merge_results.py`, which never changes or removes rows of another run.
+- Your output folders and files are not renamed or deleted; new runs write next to them.
+
+**1. Look at the branch**
+
+    git fetch origin
+    git checkout wp2-baselines-colab
+    git diff master --stat
+
+**2. Set your run label.** It is now required: without it, `localize_queries.py` and
+`run_sequence.sh` stop before doing any work.
+
+    export VAMR_RUN=elias        # best in ~/.bashrc
+
+**3. Connect your existing E2VID images to the new names** (a link only; nothing is recomputed
+or deleted). New names: `e2vid/` -> `e2vid_n0.35/`, `queries_e2vid.csv` ->
+`queries_e2vid_n0.35.csv`, `bias_analysis.json` -> `bias_analysis_e2vid_n0.35.json`.
+
+    for s in 00_peanuts_dark 01_peanuts_light 08_peanuts_running 09_ziggy_flying_pieces; do
+        ln -s e2vid outputs/$s/e2vid_n0.35
+    done
+
+**4. Test on one sequence**
+
+    python scripts/localize_queries.py  --config configs/09_ziggy_flying_pieces.yaml --query e2vid
+    python scripts/make_event_images.py --config configs/09_ziggy_flying_pieces.yaml --kind all --preview
+    for k in event_frame time_surface highpass; do
+        python scripts/localize_queries.py --config configs/09_ziggy_flying_pieces.yaml --query $k
+    done
+    python scripts/compare_queries.py   --config configs/09_ziggy_flying_pieces.yaml
+    python scripts/analyze_bias.py      --config configs/09_ziggy_flying_pieces.yaml
+
+The E2VID numbers should be very close to your row (2.41 cm, 27.4 %): same map, same images,
+only RANSAC can change them slightly. If they differ clearly, something is broken: tell Jan.
+
+**5. Merge**
+
+    git checkout master
+    git pull
+    git merge --no-ff wp2-baselines-colab
+    git push
+
+If you committed to `master` after `e9b0b40`, there may be conflicts:
+- PROGRESS.md: keep both entries, newest first.
+- results/results.csv: keep the branch version (with the `run` and `window` columns) and add
+  your new rows with `run=elias` (and `window=n0.35` for E2VID).
+
+**Smaller changes to know about**
+- `bias_analysis_*.json`: keys renamed `only_e2vid` -> `only_events` and
+  `e2vid_minus_frames_gap` -> `events_minus_frames_gap`.
+- The config key `e2vid.num_events_per_pixel` is replaced by `events.window` (default
+  unchanged: 0.35).
+- `reconstruct_e2vid.py` now reads events through `scripts/event_io.py`. For count windows the
+  logic is the same; not compared byte for byte with your images (E2VID takes 52 min per
+  sequence on Jan's CPU).
+- `run_sequence.sh` now also runs the baselines and the comparison; not yet tested start to
+  finish.
+- `colab/run_sequence.ipynb` clones `master` by default; until this branch is merged, set
+  `BRANCH = "wp2-baselines-colab"` in its first code cell.
+
+### Results (01 only; Jan's machine has only this sequence, CPU only)
+Same map as before (frames 0.58 cm / 0.29°, 88 % at 2 cm / 1°). Common 180 queries, window n0.35:
+
+| query | median | 2 cm / 1° | 5 cm / 2° | mean rotation about y | mean z offset |
+|---|---|---|---|---|---|
+| frames | 0.58 cm / 0.29° | 88.3 % | 91.7 % | +0.07° | −0.06 cm |
+| event_frame | 1.48 cm / 0.53° | 68.9 % | 88.3 % | +0.34° | +1.06 cm |
+| highpass | 1.52 cm / 0.54° | 71.1 % | 91.1 % | +0.40° | +1.19 cm |
+| time_surface | 1.79 cm / 0.55° | 57.2 % | 82.2 % | +0.39° | +1.26 cm |
+| E2VID (Elias, 18.12.) | 1.35 cm / 0.51° | 74.4 % | 92.2 % | ≈ +0.33° | +0.95 cm |
+
+### Findings
+- **The rotation offset about y and the forward offset are NOT caused by E2VID.** The three
+  baselines have no network and show the same offsets (+0.34–0.40° about y, +1.1–1.3 cm in z).
+  So they come from the event camera's geometry (cam1 calibration: extrinsics rotation, or
+  cx ≈ +3–4 px), or from something every event image shares, but not from the reconstruction.
+- Kalibr's own uncertainty for this calibration (`results-cam-...txt`) is ±0.025° for the
+  rotation about y and ±0.11 px for cx: the measured offset is ~13 sigma / ~30 sigma of that.
+  Kalibr's sigmas are known to be optimistic, but this is worth one sentence in the report.
+  The camchain in `01_calib_results.zip` (IMU calibration) has the identical cam0-cam1 transform,
+  so it is no independent check.
+- On slow, well-lit 01, a plain event frame / high-pass image is almost as good as E2VID
+  (1.48–1.52 vs 1.35 cm). Whether E2VID pays off under fast motion (08) or in the dark (00) is
+  the next question: run `run_sequence.sh` for 00, 08, 09.
+- After removing the constant offset (2-fold CV), the baselines reach 0.95–1.09 cm / 0.29–0.33°.
+
 ## 2026-12-18 (Elias)
 
 ### Done

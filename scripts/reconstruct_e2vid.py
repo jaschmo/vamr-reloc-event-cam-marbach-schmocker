@@ -2,30 +2,34 @@
 
 What it does
 ------------
-1. Reads the event stream from <data_dir>/events.h5 in consecutive windows of N events
-   (N = width * height * num_events_per_pixel, E2VID's default rule).
+1. Reads the event stream from <data_dir>/events.h5 in consecutive windows, set by
+   events.window in the config or by --window (see common.event_window):
+     count:<events per pixel>  windows of N = width * height * events_per_pixel events
+                               (E2VID's default rule, 0.35)
+     time:<ms>                 fixed-duration windows
 2. Runs every window through E2VID: events -> voxel grid (5 time bins) -> recurrent network
    -> image. The network's memory (ConvLSTM state) is carried from window to window, so the
    whole stream has to be processed in order, not only the windows around the queries.
 3. For every query frame (query_list.txt from build_map.py) it saves the image of the LAST
-   window that ends at or before the query timestamp. The image's own timestamp (time of the
-   last event in that window) is written to timestamps.txt; evaluate against the ground truth
-   at THAT time, not at the query frame time (they differ by up to one window, ~8 ms).
+   window that ends at or before the query timestamp. The image's own timestamp (end of that
+   window: last event for count windows, window boundary for time windows) is written to
+   timestamps.txt; evaluate against the ground truth at THAT time, not at the query frame time
+   (they differ by up to one window, ~8 ms at 0.35 events per pixel).
    Queries before the first complete window or after the last event get no image (skipped,
    reported in the summary); localize_queries.py only uses the images listed in timestamps.txt.
 
 Usage
 -----
     python scripts/reconstruct_e2vid.py --config configs/01_peanuts_light.yaml [--preview]
+    python scripts/reconstruct_e2vid.py --config configs/01_peanuts_light.yaml --window time:10
 
 Optional config section (defaults are used if it is missing):
     e2vid:
       repo_dir: ~/rpg_e2vid
       weights: pretrained/E2VID_lightweight.pth.tar   # relative to repo_dir
-      num_events_per_pixel: 0.35
       auto_hdr: true
 
-Output (in <output_dir>/e2vid/)
+Output (in <output_dir>/e2vid_<window tag>/, e.g. e2vid_n0.35/ or e2vid_t10ms/)
 ------
     images/<query frame name>.png   one E2VID image per query, same file names as the RGB queries
     images/timestamps.txt           same format as EDS: id t[s] window_duration[ms] num_events filename
@@ -38,41 +42,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import cv2
-import h5py
 import numpy as np
 import torch
 
-from common import load_calib, load_config, load_frames
+from common import event_window, load_calib, load_config, load_frames, query_name
+from event_io import EventFile, sequential_windows
 
 E2VID_DEFAULTS = dict(repo_dir="~/rpg_e2vid", weights="pretrained/E2VID_lightweight.pth.tar",
-                      num_events_per_pixel=0.35, auto_hdr=True)
-
-
-def event_windows(h5_path, n, windows_per_read=50):
-    """Yields (events, t_end) for consecutive windows of exactly n events.
-
-    events: float64 array [n x 4] with columns (t [us], x, y, p), the format E2VID expects.
-    Reads windows_per_read windows at once from the h5 file (each read decompresses whole chunks,
-    so many small reads would be slow).
-    """
-    with h5py.File(h5_path, "r") as f:
-        T, X, Y, P = f["t"], f["x"], f["y"], f["p"]
-        total, i = T.shape[0], 0
-        while True:
-            j = min(i + n * windows_per_read, total)
-            num_windows = (j - i) // n            # only full windows
-            if num_windows == 0:
-                return
-            j = i + num_windows * n
-            block = np.empty((j - i, 4), dtype=np.float64)   # float64: t in us (~1.6e15) stays exact
-            block[:, 0] = T[i:j]
-            block[:, 1] = X[i:j]
-            block[:, 2] = Y[i:j]
-            block[:, 3] = P[i:j]
-            for k in range(num_windows):
-                w = block[k * n:(k + 1) * n]
-                yield w, w[-1, 0]
-            i = j
+                      auto_hdr=True)
 
 
 class E2VIDRunner:
@@ -114,11 +91,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
     ap.add_argument("--preview", action="store_true", help="save preview.png (E2VID next to RGB frames)")
+    ap.add_argument("--window", help="override events.window: count:<events per pixel> or time:<ms>")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
     ecfg = {**E2VID_DEFAULTS, **(cfg.get("e2vid") or {})}
-    out = cfg["output_dir"] / "e2vid"
+    window = event_window(cfg, args.window)
+    out = cfg["output_dir"] / query_name("e2vid", window)
     img_dir = out / "images"
     img_dir.mkdir(parents=True, exist_ok=True)
     for old in img_dir.glob("*.png"):       # images of skipped queries must not survive a re-run
@@ -136,13 +115,15 @@ def main():
     width, height = ev_cam["width"], ev_cam["height"]
     runner = E2VIDRunner(Path(ecfg["repo_dir"]).expanduser(), ecfg["weights"], width, height,
                          bool(ecfg["auto_hdr"]))
-    n = int(width * height * float(ecfg["num_events_per_pixel"]))
-    print(f"[e2vid] sensor {width}x{height}, {n} events per window, {len(queries)} queries")
+    ef = EventFile(cfg["data_dir"] / "events.h5")
+    size = (f"{int(width * height * window['value'])} events" if window["mode"] == "count"
+            else f"{window['value']:g} ms")
+    print(f"[e2vid] sensor {width}x{height}, window {window['tag']} ({size}), {len(queries)} queries"
+          f" -> {out}")
 
     # Queries after the last event have no event data at all (in EDS the event stream can stop
     # up to ~0.8 s before the last frame); reusing the last image would not test anything new.
-    with h5py.File(cfg["data_dir"] / "events.h5", "r") as f:
-        t_last_event = float(f["t"][-1])
+    t_last_event = float(ef.t_last)
     no_events = [q for (_, q), tq in zip(queries, t_query_us) if tq > t_last_event]
     queries = [q for q, tq in zip(queries, t_query_us) if tq <= t_last_event]
     t_query_us = t_query_us[t_query_us <= t_last_event]
@@ -150,9 +131,9 @@ def main():
     # --- run through the stream -----------------------------------------------------------------
     rows, skipped = [], []
     qi = 0
-    prev = None            # (image tensor, t_end [us], window duration [ms]) of the last window
+    prev = None            # (image tensor, t_end [us], window duration [ms], num events) of the last window
     num_windows, t_start, t0_run = 0, None, time.time()
-    for events, t_end in event_windows(cfg["data_dir"] / "events.h5", n):
+    for events, t_end in sequential_windows(ef, window, width, height):
         if t_start is None:
             t_start = events[0, 0]
         # every query before the end of THIS window gets the image of the PREVIOUS window
@@ -164,9 +145,11 @@ def main():
             qi += 1
         if qi == len(queries):
             break
-        t_first = events[0, 0]       # read before E2VID: its voxel-grid function overwrites column 0 in place
+        # duration: for time windows the window length, for count windows first to last event
+        t_first = t_end - window["value"] * 1e3 if window["mode"] == "time" else events[0, 0]
+        n_ev = len(events)           # read both before E2VID: its voxel grid overwrites column 0 in place
         img = runner(events)
-        prev = (img, t_end, (t_end - t_first) / 1e3)
+        prev = (img, t_end, (t_end - t_first) / 1e3, n_ev)
         num_windows += 1
         if num_windows % 500 == 0:
             print(f"[e2vid] {num_windows} windows, t = {(t_end - t_start) / 1e6:.1f} s, "
@@ -178,13 +161,14 @@ def main():
 
     with open(img_dir / "timestamps.txt", "w") as f:
         f.write("#id timestamp[seconds] window_duration[milliseconds] num_events filename\n")
-        for name, t_img, dur in rows:
-            f.write(f"{Path(name).stem.split('_')[-1]} {t_img:.6f} {dur:.3f} {n} {name}\n")
+        for name, t_img, dur, n_ev in rows:
+            f.write(f"{Path(name).stem.split('_')[-1]} {t_img:.6f} {dur:.3f} {n_ev} {name}\n")
+    ef.close()
 
     # --- summary --------------------------------------------------------------------------------
     run_s = time.time() - t0_run
-    lag_ms = np.array([(t_of[name] - t_img) * 1e3 for name, t_img, _ in rows])
-    dur_ms = np.array([d for _, _, d in rows])
+    lag_ms = np.array([(t_of[name] - t_img) * 1e3 for name, t_img, _, _ in rows])
+    dur_ms = np.array([d for _, _, d, _ in rows])
     print(f"[e2vid] {num_windows} windows in {run_s:.1f} s ({1e3 * run_s / max(num_windows, 1):.1f} ms per window, "
           f"incl. reading events)")
     print(f"[e2vid] saved {len(rows)} images, skipped {len(skipped)} before the first full window "
@@ -201,14 +185,14 @@ def main():
 
 
 def save(img_dir, query, prev):
-    """Writes the image for one query; returns (name, image time [s], window duration [ms])."""
-    (_, name), (img, t_end, dur) = query, prev
+    """Writes the image for one query; returns (name, image time [s], window duration [ms], events)."""
+    (_, name), (img, t_end, dur, n_ev) = query, prev
     cv2.imwrite(str(img_dir / name), img.cpu().numpy())
-    return name, t_end / 1e6, dur
+    return name, t_end / 1e6, dur, n_ev
 
 
-def make_preview(path, e2vid_dir, rgb_dir, names, k=4):
-    """Top row: E2VID, bottom row: RGB frame of the same query (grayscale), k queries spread over the sequence."""
+def make_preview(path, e2vid_dir, rgb_dir, names, k=4, label="E2VID"):
+    """Top row: E2VID (or the event images in e2vid_dir), bottom row: RGB frame of the same query (grayscale), k queries spread over the sequence."""
     pick = [names[i] for i in np.linspace(len(names) // 10, len(names) - 1, k).astype(int)]
     cols = []
     for name in pick:
@@ -218,7 +202,7 @@ def make_preview(path, e2vid_dir, rgb_dir, names, k=4):
         cols.append(np.vstack([e, r]))
     grid = cv2.resize(np.hstack(cols), None, fx=0.5, fy=0.5)
     cv2.imwrite(str(path), grid)
-    print(f"[preview] {path} (top: E2VID, bottom: RGB) for {pick}")
+    print(f"[preview] {path} (top: {label}, bottom: RGB) for {pick}")
 
 
 if __name__ == "__main__":

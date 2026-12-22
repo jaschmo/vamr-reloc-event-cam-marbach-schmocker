@@ -1,19 +1,24 @@
 """Localize query images in the RGB map (WP1: RGB frames, WP2: images made from events).
 
 Run from the repository root, after build_map.py (and, for event-based queries, after the
-script that creates <output_dir>/<kind>/images/, e.g. reconstruct_e2vid.py):
+script that creates <output_dir>/<kind>_<window tag>/images/: reconstruct_e2vid.py for e2vid,
+make_event_images.py for event_frame / time_surface / highpass):
     python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query frames
     python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query e2vid
+    python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query e2vid --window time:10
+The event window (events.window in the config, or --window) only selects WHICH images are
+localized: they must have been made with the same window.
 
 Everything that differs between query types lives in query_spec() (image folder + names,
 intrinsics, ground-truth pose). Retrieval, matching, PnP, alignment and evaluation are the
 same code for every type.
 
-Outputs (in output_dir, <kind> = value of --query):
-    pairs-query-<kind>.txt, query matches, results_<kind>.txt (hloc poses)
-    queries_<kind>.csv                 per-query times, errors and inliers
-    errors_<kind>.png                  error over time + cumulative error curves
-    results/results.csv                one summary row per experiment, replaced on re-runs (in git)
+Outputs (in output_dir, <name> = frames, or <kind>_<window tag> such as e2vid_n0.35):
+    pairs-query-<name>.txt, query matches, results_<name>.txt (hloc poses)
+    queries_<name>.csv                 per-query times, errors and inliers
+    errors_<name>.png                  error over time + cumulative error curves
+    results/results.csv                one summary row per run label (VAMR_RUN), experiment and
+                                       window; a re-run replaces only its own row (in git)
 """
 import argparse
 import csv
@@ -27,10 +32,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 from hloc import extract_features, localize_sfm, match_features, pairs_from_retrieval
 
-from common import (GroundTruth, upsert_results_row, gt_camera_poses, load_alignment, load_calib,
-                    load_config, load_frames, pose_errors, sfm_to_world, summarize)
+from common import (GroundTruth, event_window, upsert_results_row, gt_camera_poses, load_alignment,
+                    load_calib, load_config, load_frames, pose_errors, query_name, run_label,
+                    sfm_to_world, summarize)
 
-EVENT_KINDS = ("e2vid",)          # later: "event_frame", "time_surface", "highpass"
+EVENT_KINDS = ("e2vid", "event_frame", "time_surface", "highpass")
 QUERY_KINDS = ("frames",) + EVENT_KINDS
 
 
@@ -38,6 +44,8 @@ QUERY_KINDS = ("frames",) + EVENT_KINDS
 class QuerySpec:
     """Everything that differs between query types."""
     kind: str
+    name: str              # file/folder name: "frames" or <kind>_<window tag>
+    window: str            # window tag, "" for frames
     experiment: str        # label in results.csv
     image_root: Path       # hloc image_dir; image path = image_root / name
     names: list            # hloc image names (unique across ALL feature files' keys)
@@ -59,28 +67,37 @@ def read_image_timestamps(path):
     return t
 
 
-def query_spec(kind, cfg, query_frames, t_frame, T_body_rgb):
-    """(a) images + names, (b) intrinsics, (c) GT camera and time, for one query type."""
+def query_spec(kind, cfg, query_frames, t_frame, T_body_rgb, window=None):
+    """(a) images + names, (b) intrinsics, (c) GT camera and time, for one query type.
+
+    window: event window (common.event_window); None = the config's. Ignored for frames.
+    """
     rgb_cam, ev_cam, T_ev_rgb = load_calib(cfg["calib_file"])
     if kind == "frames":
-        return QuerySpec(kind=kind, experiment="WP1_frames",
+        return QuerySpec(kind=kind, name="frames", window="", experiment="WP1_frames",
                          image_root=cfg["data_dir"] / "images",
                          names=list(query_frames), frame_names=list(query_frames),
                          t_image=np.array([t_frame[n] for n in query_frames]),
                          t_query=np.array([t_frame[n] for n in query_frames]),
                          camera=rgb_cam, T_body_cam=T_body_rgb)
     if kind in EVENT_KINDS:
-        # images in <output_dir>/<kind>/images/ with the RGB query file names; the hloc name is the
-        # path relative to output_dir, so it never collides with the RGB frame of the same name
+        # images in <output_dir>/<kind>_<window tag>/images/ with the RGB query file names; the hloc
+        # name is the path relative to output_dir, so it never collides with the RGB frame of the
+        # same name or with another type/window
+        window = window or event_window(cfg)
+        name = query_name(kind, window)
         out = cfg["output_dir"]
-        img_dir = out / kind / "images"
+        img_dir = out / name / "images"
+        if not (img_dir / "timestamps.txt").exists():
+            raise FileNotFoundError(f"{img_dir / 'timestamps.txt'}: make the {kind} images with this "
+                                    f"window ({window['tag']}) first")
         t_img = read_image_timestamps(img_dir / "timestamps.txt")
         frames = [n for n in query_frames if n in t_img]
         missing = len(query_frames) - len(frames)
         if missing:
-            print(f"[{kind}] {missing} query frames have no {kind} image, skipped")
+            print(f"[{name}] {missing} query frames have no {kind} image, skipped")
         # event camera: T_body_ev = T_body_rgb * T_rgb_ev, T_rgb_ev = inv(T_ev_rgb)
-        return QuerySpec(kind=kind, experiment=f"WP2_{kind}",
+        return QuerySpec(kind=kind, name=name, window=window["tag"], experiment=f"WP2_{kind}",
                          image_root=out,
                          names=[str((img_dir / n).relative_to(out)) for n in frames],
                          frame_names=frames,
@@ -114,9 +131,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
     ap.add_argument("--query", default="frames", choices=QUERY_KINDS, help="query image type")
+    ap.add_argument("--window", help="event queries: override events.window, count:<events per "
+                                     "pixel> or time:<ms>")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
+    run = run_label()            # checked first: fail before the long computation, not after it
     out = cfg["output_dir"]
     sfm_dir = out / "sfm"
     fc, lc = cfg["features"], cfg["localization"]
@@ -127,12 +147,12 @@ def main():
     s, R_a, t_a, T_body_rgb = load_alignment(out / "alignment.json")
 
     spec = query_spec(args.query, cfg, (out / "query_list.txt").read_text().split(), t_frame,
-                      T_body_rgb)
+                      T_body_rgb, event_window(cfg, args.window))
     valid = gt.valid(spec.t_image)
     for field in ("names", "frame_names"):
         setattr(spec, field, [n for n, v in zip(getattr(spec, field), valid) if v])
     spec.t_image, spec.t_query = spec.t_image[valid], spec.t_query[valid]
-    print(f"[queries] {len(spec.names)} {spec.kind} queries with valid GT "
+    print(f"[queries] {len(spec.names)} {spec.name} queries with valid GT "
           f"(camera {spec.camera['width']}x{spec.camera['height']}, images in {spec.image_root})")
     map_names = set((out / "map_list.txt").read_text().split())
     if spec.kind != "frames" and map_names & set(spec.names):
@@ -151,16 +171,16 @@ def main():
     global_feats = extract_features.main(global_conf, spec.image_root, out,
                                          image_list=spec.names, overwrite=True)
 
-    pairs_q = out / f"pairs-query-{spec.kind}.txt"
+    pairs_q = out / f"pairs-query-{spec.name}.txt"
     pairs_from_retrieval.main(global_feats, pairs_q, num_matched=lc["num_retrieved"],
                               query_list=spec.names, db_model=sfm_dir)
     matches_q = match_features.main(matcher_conf, pairs_q, local_conf["output"], out,
                                     overwrite=True)
 
     # ---- PnP + RANSAC against the 3D map ----------------------------------------------
-    queries_file = out / f"queries_{spec.kind}_with_intrinsics.txt"
+    queries_file = out / f"queries_{spec.name}_with_intrinsics.txt"
     write_queries_with_intrinsics(queries_file, spec.names, spec.camera)
-    results = out / f"results_{spec.kind}.txt"
+    results = out / f"results_{spec.name}.txt"
     localize_sfm.main(sfm_dir, queries_file, pairs_q, local_feats, matches_q, results,
                       ransac_thresh=lc["ransac_thresh_px"])
 
@@ -190,14 +210,14 @@ def main():
     t_err[success], r_err[success] = pose_errors(T_est[success], T_gt[success])
 
     summary = summarize(t_err, r_err, cfg["evaluation"]["thresholds"])
-    print(f"[result] {spec.kind}: localized {summary['num_localized']}/{summary['num_queries']}, "
+    print(f"[result] {spec.name}: localized {summary['num_localized']}/{summary['num_queries']}, "
           f"median error {summary['median_t_cm']:.2f} cm / {summary['median_r_deg']:.2f} deg")
     for k, v in summary.items():
         if k.startswith("recall"):
             print(f"[result] {k}: {v:.1f} %")
 
     lag_ms = (spec.t_query - spec.t_image) * 1e3
-    with open(out / f"queries_{spec.kind}.csv", "w", newline="") as f:
+    with open(out / f"queries_{spec.name}.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["name", "frame", "query_time_s", "image_time_s", "query_minus_image_ms",
                     "success", "num_inliers", "t_err_cm", "r_err_deg"])
@@ -208,8 +228,8 @@ def main():
                         f"{te*100:.3f}", f"{re:.3f}"])
 
     upsert_results_row(cfg["evaluation"]["results_csv"], dict(
-        experiment=spec.experiment, sequence=cfg["sequence"],
-        query="rgb_frames" if spec.kind == "frames" else spec.kind,
+        run=run, experiment=spec.experiment, sequence=cfg["sequence"],
+        query="rgb_frames" if spec.kind == "frames" else spec.kind, window=spec.window,
         global_feat=fc["global"], local_feat=fc["local"], matcher=fc["matcher"],
         map_stride=cfg["split"]["map_stride"], **summary))
 
@@ -228,10 +248,10 @@ def main():
         ax[2].plot(e, np.arange(1, len(e) + 1) / len(err) * 100, label=lab)
     ax[2].set_xscale("log"); ax[2].set_xlabel("error"); ax[2].set_ylabel("% of queries below")
     ax[2].legend(); ax[2].grid(alpha=.3)
-    fig.suptitle(f"{spec.experiment} {cfg['sequence']}: {spec.kind} queries")
+    fig.suptitle(f"{spec.experiment} {cfg['sequence']}: {spec.name} queries")
     fig.tight_layout()
-    fig.savefig(out / f"errors_{spec.kind}.png", dpi=120)
-    print(f"[done] per-query errors in {out / f'queries_{spec.kind}.csv'}, summary written to "
+    fig.savefig(out / f"errors_{spec.name}.png", dpi=120)
+    print(f"[done] per-query errors in {out / f'queries_{spec.name}.csv'}, summary written to "
           f"{cfg['evaluation']['results_csv']}")
 
 

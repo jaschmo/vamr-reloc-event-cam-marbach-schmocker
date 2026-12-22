@@ -15,9 +15,9 @@ Current state and results: see **[PROGRESS.md](PROGRESS.md)** (dated log, newest
   same RGB map. The B3 baselines (event frame, time surface, high-pass integration) belong here:
   simpler event representations fed through the same `--query` pipeline, to show how much the
   reconstruction quality matters.
-- **WP3 — Direct event-image matching (research/optional).** Localize directly from events, without
-  image reconstruction, using a learned event-image matcher (reference [6], not yet confirmed by our
-  supervisor; candidate: EI-Nexus).
+- **WP3 — Direct event-image matching.** Localize directly from events, without image
+  reconstruction, using the event-image matcher of reference [6] (paper not yet received; candidate:
+  EI-Nexus). Part of the project, not optional (supervisor's FAQ: "WP1 to WP4 are the project").
 - **WP4 — Evaluation and analysis.** Compare all query types against ground truth (position/rotation
   error, recall at thresholds, failures, runtime) across sequences (lighting 00 vs 01, fast motion
   08 vs 01, other scene 09), and analyze when and why methods fail (e.g. the calibration offset of
@@ -76,21 +76,56 @@ Data and outputs stay out of git (`data/`, `outputs/` in `.gitignore`).
 
 Full pipeline for one sequence (map, E2VID, localization of RGB frames and of E2VID images):
 
-    scripts/run_sequence.sh configs/01_peanuts_light.yaml
-    PYTHON=~/miniconda3/envs/vamr/bin/python scripts/run_sequence.sh configs/08_peanuts_running.yaml
+    VAMR_RUN=jan scripts/run_sequence.sh configs/01_peanuts_light.yaml
+    VAMR_RUN=elias PYTHON=~/miniconda3/envs/vamr/bin/python scripts/run_sequence.sh configs/08_peanuts_running.yaml
 
 It runs `build_map.py` -> `reconstruct_e2vid.py --preview` -> `localize_queries.py --query frames`
--> `localize_queries.py --query e2vid`, stops at the first error and writes a log to
-`<output_dir>/run_sequence_<date-time>.log`. Single steps and the analysis:
+-> `localize_queries.py --query e2vid` -> `make_event_images.py --kind all` -> localization of
+the event frame, time surface and high-pass images -> `compare_queries.py`, stops at the first
+error and writes a log to `<output_dir>/run_sequence_<date-time>.log`. Single steps and the analysis:
 
     python scripts/build_map.py         --config configs/01_peanuts_light.yaml
     python scripts/reconstruct_e2vid.py --config configs/01_peanuts_light.yaml --preview
+    python scripts/make_event_images.py --config configs/01_peanuts_light.yaml --kind all --preview
     python scripts/localize_queries.py  --config configs/01_peanuts_light.yaml --query frames
     python scripts/localize_queries.py  --config configs/01_peanuts_light.yaml --query e2vid
-    python scripts/analyze_bias.py      --config configs/01_peanuts_light.yaml
+    python scripts/localize_queries.py  --config configs/01_peanuts_light.yaml --query time_surface
+    python scripts/compare_queries.py   --config configs/01_peanuts_light.yaml
+    python scripts/analyze_bias.py      --config configs/01_peanuts_light.yaml [--query time_surface]
 
-`--config` is required. Summary results go to `results/results.csv`: one row per
-(experiment, sequence, query type, features); a re-run replaces its row.
+`--config` is required, and so is the environment variable `VAMR_RUN` (who/where runs it, e.g.
+`export VAMR_RUN=jan`). Summary results go to `results/results.csv`: one row per (run, experiment,
+sequence, query type, window, features). A re-run replaces only its own row; rows of other runs
+(other people, Colab) are kept. Rows from another machine are added with
+`python scripts/merge_results.py <their csv>`, which never removes other runs' rows.
+
+### On a Colab GPU
+
+`colab/run_sequence.ipynb` runs the same steps for one sequence on a Google Colab GPU: works on
+the runtime's local disk, saves the outputs to Google Drive after every step and skips finished
+steps after a disconnect, records the package versions per sequence (and refuses a later session
+with other versions), and clones this private repository with a read-only token from Colab
+Secrets. Instructions are in its first cell. It never pushes and labels its rows `run=jan_colab`:
+add them locally with `python scripts/merge_results.py results_jan_colab.csv` and commit there.
+
+### Event window
+
+All event query types use the window in `events.window` of `configs/base.yaml` (default: count
+windows of 0.35 events per pixel, E2VID's rule). Every event script also takes `--window`:
+
+    --window count:0.5     # windows of 640 * 480 * 0.5 events
+    --window time:20       # windows of 20 ms
+
+The window's tag (`n0.5`, `t20ms`) is part of the output folder (`outputs/<seq>/e2vid_t20ms/`), of
+all file names (`queries_e2vid_t20ms.csv`, ...) and of the `window` column in `results.csv`, so
+the settings of a sweep never overwrite each other. Use the same `--window` for making the images
+and for localizing them:
+
+    python scripts/reconstruct_e2vid.py --config configs/01_peanuts_light.yaml --window time:20
+    python scripts/localize_queries.py  --config configs/01_peanuts_light.yaml --query e2vid --window time:20
+
+E2VID processes the whole stream for every window setting (recurrent state); the simple event
+images only read the events right before each query (seconds per sequence).
 
 ## Repository structure
 
@@ -100,16 +135,24 @@ It runs `build_map.py` -> `reconstruct_e2vid.py --preview` -> `localize_queries.
     scripts/
         common.py               config, calibration, frames, ground truth, Sim(3), metrics, results.csv
         build_map.py            WP1: split, features, SfM map, Sim(3) + hand-eye alignment to GT
+        event_io.py             reading events.h5: binary search by time, window readers
         reconstruct_e2vid.py    WP2: E2VID images, one per query, with image timestamps
-        localize_queries.py     WP1/WP2: localize any query type (--query frames|e2vid) + evaluation
-        analyze_bias.py         analysis: systematic E2VID errors (bias, speed, clock, depth, correction)
+        make_event_images.py    WP2 baselines: event frame, time surface, high-pass images per query
+        localize_queries.py     WP1/WP2: localize any query type (--query frames|e2vid|...) + evaluation
+        compare_queries.py      all query types of one sequence on the same queries (table + curves)
+        merge_results.py        add result rows from another machine (Colab) to results.csv
+        analyze_bias.py         analysis: systematic errors of an event query type (bias, speed,
+                                clock, depth, correction)
         run_sequence.sh         full pipeline for one config, with log
+    colab/
+        run_sequence.ipynb      one sequence on a Colab GPU (resumable, outputs on Drive)
     results/
-        results.csv             summary numbers of all experiments (tracked)
+        results.csv             summary numbers of all experiments, column `run` = who/where (tracked)
         figures/                small key figures (E2VID previews, bias analysis) per sequence
     outputs/<sequence>/         everything generated (maps, features, images, per-query CSVs); not in git
     PROGRESS.md                 dated progress log
 
-Adding a query type (e.g. `time_surface`): write its images to `outputs/<sequence>/<type>/images/`
-with the RGB query file names plus an EDS-style `timestamps.txt`, and add the type to `EVENT_KINDS`
-in `localize_queries.py`.
+Adding a query type: write its images to `outputs/<sequence>/<type>_<window tag>/images/` with
+the RGB query file names plus an EDS-style `timestamps.txt` (`id t[s] duration[ms] num_events
+filename`; t = the time the image represents, where the ground truth is taken), and add the type
+to `EVENT_KINDS` in `localize_queries.py`.
