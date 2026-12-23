@@ -76,7 +76,9 @@ All query types on the same map and the same 180 queries of 01 (window n0.35 for
 - Window sweep (`--window count:1`, `count:3`, `time:50`, ...): the trained window was 0.4 s on
   MVSEC; the right amount of events per pixel for EDS is open.
 - Step 2: fine-tuned LightGlue (`MVSEC_EI_SP_LG_ft_Stage2.pth`), needs the undistorted map.
-- Sequences 00, 08, 09 (Colab: the notebook still needs the EI-Nexus clone + checkpoint).
+- Sequences 00, 08, 09 on Colab: `colab/run_sequence.ipynb` now also clones EI-Nexus, downloads
+  the checkpoint and runs `einexus_features` -> `localize_einexus_mnn` -> `analyze_bias_einexus_mnn`
+  (setting `EINEXUS = True`). For 08, whose other steps are done, only these steps run.
 
 ## 2026-12-21 (Jan)
 
