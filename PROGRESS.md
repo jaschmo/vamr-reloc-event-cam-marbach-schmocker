@@ -32,6 +32,52 @@ entry of 2026-12-18.
   map); step 2 = fine-tuned LightGlue with SuperPoint on the undistorted map images and new 3D
   points triangulated on the existing poses; step 3 = same evaluation as WP2.
 
+### WP3 step 1 done: EI-Nexus + mutual nearest neighbour (01, Jan's machine, CPU)
+- **Checked: EI-Nexus's image extractor is exactly our map's SuperPoint** (all 24 weight tensors
+  of the checkpoint's `image_extractor` identical to hloc's `superpoint_v1.pth`). So its event
+  descriptors are matched directly against the existing map; no new map.
+- `scripts/einexus_features.py`: per query, events of the window ending at the query time
+  (past only) -> undistorted (cam1 calibration, same K; EI-Nexus was trained on rectified events)
+  -> EI-Nexus voxel grid (16 bins) + event mask -> event extractor (MVSEC checkpoint
+  `MVSEC_EI_SP_MNN_Stage1.pth`, top 1024) -> keypoints back to raw sensor coordinates -> written
+  into the map's feature file. Inspection images (events + keypoints) in
+  `outputs/<seq>/einexus_mnn_<tag>/images/`. ~3 s per query on the CPU.
+- `localize_queries.py --query einexus_mnn`: new generic hook in `QuerySpec`
+  (`features_given`, `pairs_from`, `matcher`): features already in the file, retrieval pairs of
+  E2VID reused (`einexus.pairs_from` in `base.yaml`, so only the matching differs from WP2),
+  hloc `NN-mutual` matcher. Results row: `WP3_einexus`, `local_feat=einexus_sp_mvsec`,
+  `global_feat=pairs:e2vid_n0.35`.
+- EI-Nexus is cloned to `~/EI-Nexus_official` (GPL-3.0, not copied into our repository); only
+  its extractor module and voxel-grid function are imported. Setup:
+  `git clone https://github.com/ZhonghuaYi/EI-Nexus_official ~/EI-Nexus_official`, checkpoint
+  from its GitHub release `v1.0,0` into `~/EI-Nexus_official/checkpoints/`.
+
+All query types on the same map and the same 180 queries of 01 (window n0.35 for all event types):
+
+| query | median | 2 cm / 1° | 5 cm / 2° | 10 cm / 5° | rotation about y (bias) |
+|---|---|---|---|---|---|
+| frames | 0.58 cm / 0.29° | 88.3 % | 91.7 % | 94.4 % | +0.07° |
+| **EI-Nexus + MNN (WP3)** | **1.02 cm / 0.54°** | **86.1 %** | **93.3 %** | 94.4 % | +0.39° |
+| E2VID (WP2) | 1.40 cm / 0.51° | 76.1 % | 92.2 % | 95.0 % | ≈ +0.33° |
+| high-pass | 1.52 cm / 0.54° | 71.1 % | 91.1 % | 93.3 % | +0.40° |
+| event frame | 1.48 cm / 0.53° | 68.9 % | 88.3 % | 90.6 % | +0.34° |
+| time surface | 1.79 cm / 0.55° | 57.2 % | 82.2 % | 86.1 % | +0.39° |
+
+- **EI-Nexus beats E2VID on 01** despite the domain gap (trained on MVSEC, DAVIS346), with the
+  simplest matcher and a window it was not trained for (0.35 events per pixel, ~11 ms, vs. 0.4 s
+  on MVSEC). Its 2 cm / 1° recall is close to the RGB frames'.
+- **The +0.39° rotation about y is there too**: all five event methods have it, the frames do
+  not. This makes the event camera's calibration (extrinsic rotation or cx ≈ +3.7 px) the cause.
+  Removing the constant offset (2-fold CV) gives 0.86 cm / 0.31°.
+- Gross errors: 11 of 12 are frames 1515–1605 and 1725, where the RGB frames fail too (map); only
+  frame 1755 fails for EI-Nexus alone.
+
+### Next for WP3
+- Window sweep (`--window count:1`, `count:3`, `time:50`, ...): the trained window was 0.4 s on
+  MVSEC; the right amount of events per pixel for EDS is open.
+- Step 2: fine-tuned LightGlue (`MVSEC_EI_SP_LG_ft_Stage2.pth`), needs the undistorted map.
+- Sequences 00, 08, 09 (Colab: the notebook still needs the EI-Nexus clone + checkpoint).
+
 ## 2026-12-21 (Jan)
 
 ### Done
@@ -117,8 +163,8 @@ If you committed to `master` after `e9b0b40`, there may be conflicts:
   sequence on Jan's CPU).
 - `run_sequence.sh` now also runs the baselines and the comparison; not yet tested start to
   finish.
-- `colab/run_sequence.ipynb` clones `master` by default; until this branch is merged, set
-  `BRANCH = "wp2-baselines-colab"` in its first code cell.
+- `colab/run_sequence.ipynb` clones the branch `wp2-baselines-colab` by default (`BRANCH` in its
+  first code cell). After the merge, set `BRANCH = "master"` there and commit that.
 
 ### Results (01 only; Jan's machine has only this sequence, CPU only)
 Same map as before (frames 0.58 cm / 0.29°, 88 % at 2 cm / 1°). Common 180 queries, window n0.35:

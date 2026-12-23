@@ -36,8 +36,9 @@ from common import (GroundTruth, event_window, upsert_results_row, gt_camera_pos
                     load_calib, load_config, load_frames, pose_errors, query_name, run_label,
                     sfm_to_world, summarize)
 
-EVENT_KINDS = ("e2vid", "event_frame", "time_surface", "highpass")
-QUERY_KINDS = ("frames",) + EVENT_KINDS
+EVENT_KINDS = ("e2vid", "event_frame", "time_surface", "highpass")   # WP2: images from events
+DIRECT_KINDS = ("einexus_mnn",)    # WP3: features directly from events (einexus_features.py)
+QUERY_KINDS = ("frames",) + EVENT_KINDS + DIRECT_KINDS
 
 
 @dataclass
@@ -54,6 +55,13 @@ class QuerySpec:
     t_query: np.ndarray    # [s] time of the RGB query frame
     camera: dict           # COLMAP intrinsics (cam0 for frames, cam1 for event-based types)
     T_body_cam: np.ndarray # 4x4, mocap body -> the camera that took the image
+    # how features and matches are made (default: hloc extraction, retrieval, matcher of the config)
+    features_given: bool = False   # query features already in the local-feature file (written by
+                                   # another script, e.g. einexus_features.py): no extraction
+    pairs_from: str = None         # reuse the retrieval pairs of this query name (e.g. e2vid_n0.35)
+                                   # instead of global features: then only the matching differs
+    matcher: str = None            # hloc matcher conf (match_features.confs) instead of the config's
+    local_feat: str = None         # label for results.csv instead of the config's local features
 
 
 def read_image_timestamps(path):
@@ -80,7 +88,7 @@ def query_spec(kind, cfg, query_frames, t_frame, T_body_rgb, window=None):
                          t_image=np.array([t_frame[n] for n in query_frames]),
                          t_query=np.array([t_frame[n] for n in query_frames]),
                          camera=rgb_cam, T_body_cam=T_body_rgb)
-    if kind in EVENT_KINDS:
+    if kind in EVENT_KINDS + DIRECT_KINDS:
         # images in <output_dir>/<kind>_<window tag>/images/ with the RGB query file names; the hloc
         # name is the path relative to output_dir, so it never collides with the RGB frame of the
         # same name or with another type/window
@@ -97,14 +105,59 @@ def query_spec(kind, cfg, query_frames, t_frame, T_body_rgb, window=None):
         if missing:
             print(f"[{name}] {missing} query frames have no {kind} image, skipped")
         # event camera: T_body_ev = T_body_rgb * T_rgb_ev, T_rgb_ev = inv(T_ev_rgb)
-        return QuerySpec(kind=kind, name=name, window=window["tag"], experiment=f"WP2_{kind}",
+        spec = QuerySpec(kind=kind, name=name, window=window["tag"], experiment=f"WP2_{kind}",
                          image_root=out,
                          names=[str((img_dir / n).relative_to(out)) for n in frames],
                          frame_names=frames,
                          t_image=np.array([t_img[n] for n in frames]),
                          t_query=np.array([t_frame[n] for n in frames]),
                          camera=ev_cam, T_body_cam=T_body_rgb @ np.linalg.inv(T_ev_rgb))
+        if kind == "einexus_mnn":
+            # EI-Nexus event features (keypoints in raw sensor coordinates, so the same cam1
+            # intrinsics apply) in the map's descriptor space: mutual nearest neighbour against
+            # the map's SuperPoint features, retrieval pairs of E2VID (only the matching differs)
+            ecfg = cfg.get("einexus") or {}
+            spec.experiment = "WP3_einexus"
+            spec.features_given = True
+            spec.pairs_from = ecfg.get("pairs_from", "e2vid_n0.35")
+            spec.matcher = "NN-mutual"
+            spec.local_feat = "einexus_sp_mvsec"
+        return spec
     raise ValueError(f"unknown query type {kind!r}, choose from {QUERY_KINDS}")
+
+
+def check_given_features(feats_path, names):
+    """Features written by another script must exist for every query."""
+    import h5py
+    with h5py.File(feats_path, "r") as f:
+        missing = [n for n in names if n not in f]
+    if missing:
+        raise RuntimeError(f"{len(missing)} queries have no features in {feats_path.name} "
+                           f"(e.g. {missing[0]}): run the script that writes them first")
+
+
+def reuse_pairs(src, dst, spec):
+    """Retrieval pairs of another query type, for the same query frames.
+
+    Each pair line is "<query name> <map image>"; the query names of both types end in the RGB
+    frame name, so the pairs are mapped by frame. Queries the other type does not have are
+    reported and get no pairs (they then fail).
+    """
+    if not src.exists():
+        raise FileNotFoundError(f"{src}: localize the query type {src.stem[len('pairs-query-'):]} first")
+    by_frame = {}
+    for line in src.read_text().splitlines():
+        q, db = line.split()
+        by_frame.setdefault(Path(q).name, []).append(db)
+    lines, missing = [], []
+    for name, frame in zip(spec.names, spec.frame_names):
+        dbs = by_frame.get(frame)
+        if not dbs:
+            missing.append(frame)
+        lines += [f"{name} {db}" for db in dbs or []]
+    dst.write_text("\n".join(lines) + "\n")
+    print(f"[pairs] {len(lines)} pairs reused from {src.name}"
+          + (f"; {len(missing)} queries without pairs: {missing}" if missing else ""))
 
 
 def write_queries_with_intrinsics(path, names, cam):
@@ -157,23 +210,30 @@ def main():
     map_names = set((out / "map_list.txt").read_text().split())
     if spec.kind != "frames" and map_names & set(spec.names):
         raise RuntimeError("query names collide with map image names")
-    if spec.kind in EVENT_KINDS:
+    if spec.kind in EVENT_KINDS + DIRECT_KINDS:
         check_event_extrinsics(gt, spec, T_body_rgb, load_calib(cfg["calib_file"])[2])
 
     # ---- features, retrieval, matching (same for all query types) ----------------------
     # Query features go into the shared feature files (localize_sfm reads query and map features
     # from one file). overwrite=True re-extracts only these names, so they are never stale.
     local_conf = extract_features.confs[fc["local"]]
-    global_conf = extract_features.confs[fc["global"]]
-    matcher_conf = match_features.confs[fc["matcher"]]
-    local_feats = extract_features.main(local_conf, spec.image_root, out,
-                                        image_list=spec.names, overwrite=True)
-    global_feats = extract_features.main(global_conf, spec.image_root, out,
-                                         image_list=spec.names, overwrite=True)
+    matcher_conf = match_features.confs[spec.matcher or fc["matcher"]]
+    local_feats = out / (local_conf["output"] + ".h5")
+    if spec.features_given:
+        check_given_features(local_feats, spec.names)
+    else:
+        local_feats = extract_features.main(local_conf, spec.image_root, out,
+                                            image_list=spec.names, overwrite=True)
 
     pairs_q = out / f"pairs-query-{spec.name}.txt"
-    pairs_from_retrieval.main(global_feats, pairs_q, num_matched=lc["num_retrieved"],
-                              query_list=spec.names, db_model=sfm_dir)
+    if spec.pairs_from:
+        reuse_pairs(out / f"pairs-query-{spec.pairs_from}.txt", pairs_q, spec)
+    else:
+        global_conf = extract_features.confs[fc["global"]]
+        global_feats = extract_features.main(global_conf, spec.image_root, out,
+                                             image_list=spec.names, overwrite=True)
+        pairs_from_retrieval.main(global_feats, pairs_q, num_matched=lc["num_retrieved"],
+                                  query_list=spec.names, db_model=sfm_dir)
     matches_q = match_features.main(matcher_conf, pairs_q, local_conf["output"], out,
                                     overwrite=True)
 
@@ -230,7 +290,8 @@ def main():
     upsert_results_row(cfg["evaluation"]["results_csv"], dict(
         run=run, experiment=spec.experiment, sequence=cfg["sequence"],
         query="rgb_frames" if spec.kind == "frames" else spec.kind, window=spec.window,
-        global_feat=fc["global"], local_feat=fc["local"], matcher=fc["matcher"],
+        global_feat=f"pairs:{spec.pairs_from}" if spec.pairs_from else fc["global"],
+        local_feat=spec.local_feat or fc["local"], matcher=spec.matcher or fc["matcher"],
         map_stride=cfg["split"]["map_stride"], **summary))
 
     # ---- plots ------------------------------------------------------------------------

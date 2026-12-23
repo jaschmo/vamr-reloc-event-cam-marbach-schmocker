@@ -59,6 +59,17 @@ Tested on Windows 11 + **WSL2 (Ubuntu 24.04)**, NVIDIA RTX 3050 Ti Laptop GPU (C
 
    Weights are never committed (`*.pth`, `*.pth.tar` are in `.gitignore`).
 
+5. **EI-Nexus** (WP3) in `~/EI-Nexus_official` (GPL-3.0; imported from its folder, not copied),
+   with the MVSEC checkpoint from its GitHub release:
+
+       git clone https://github.com/ZhonghuaYi/EI-Nexus_official ~/EI-Nexus_official
+       mkdir -p ~/EI-Nexus_official/checkpoints
+       wget "https://github.com/ZhonghuaYi/EI-Nexus_official/releases/download/v1.0%2C0/MVSEC_EI_SP_MNN_Stage1.pth" \
+            -O ~/EI-Nexus_official/checkpoints/MVSEC_EI_SP_MNN_Stage1.pth
+
+   Only its event extractor module and voxel-grid function are imported; no extra packages
+   beyond kornia are needed. Location and checkpoint: `einexus:` in `configs/base.yaml`.
+
 ## Data
 
     ~/data/eds/
@@ -92,6 +103,11 @@ error and writes a log to `<output_dir>/run_sequence_<date-time>.log`. Single st
     python scripts/localize_queries.py  --config configs/01_peanuts_light.yaml --query time_surface
     python scripts/compare_queries.py   --config configs/01_peanuts_light.yaml
     python scripts/analyze_bias.py      --config configs/01_peanuts_light.yaml [--query time_surface]
+
+WP3 (EI-Nexus, after the E2VID queries were localized, because their retrieval pairs are reused):
+
+    python scripts/einexus_features.py  --config configs/01_peanuts_light.yaml
+    python scripts/localize_queries.py  --config configs/01_peanuts_light.yaml --query einexus_mnn
 
 `--config` is required, and so is the environment variable `VAMR_RUN` (who/where runs it, e.g.
 `export VAMR_RUN=jan`). Summary results go to `results/results.csv`: one row per (run, experiment,
@@ -138,6 +154,7 @@ images only read the events right before each query (seconds per sequence).
         event_io.py             reading events.h5: binary search by time, window readers
         reconstruct_e2vid.py    WP2: E2VID images, one per query, with image timestamps
         make_event_images.py    WP2 baselines: event frame, time surface, high-pass images per query
+        einexus_features.py     WP3: EI-Nexus features directly from events, into the map's feature file
         localize_queries.py     WP1/WP2: localize any query type (--query frames|e2vid|...) + evaluation
         compare_queries.py      all query types of one sequence on the same queries (table + curves)
         merge_results.py        add result rows from another machine (Colab) to results.csv

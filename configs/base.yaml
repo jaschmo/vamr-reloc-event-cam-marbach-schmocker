@@ -32,6 +32,17 @@ events:
     events_per_pixel: 0.35   # count mode: N = width * height * 0.35 (E2VID's default)
     # duration_ms: 10        # time mode
 
+# WP3: direct event-image matching with EI-Nexus (Yi et al., WACV 2025), scripts/einexus_features.py.
+# Code and checkpoints: https://github.com/ZhonghuaYi/EI-Nexus_official (GPL-3.0; cloned, not copied).
+# Its image side is the same SuperPoint (superpoint_v1) as our map, so its event descriptors are
+# matched directly against the map's SuperPoint descriptors (mutual nearest neighbour).
+einexus:
+  repo_dir: ~/EI-Nexus_official
+  checkpoint: checkpoints/MVSEC_EI_SP_MNN_Stage1.pth   # relative to repo_dir; trained on MVSEC
+  num_bins: 16              # voxel grid time bins (as trained)
+  top_k: 1024               # keypoints per query (as trained)
+  pairs_from: e2vid_n0.35   # retrieval pairs reused from this query type (only matching differs)
+
 # Evaluation: recall at (translation [m], rotation [deg]) thresholds
 evaluation:
   thresholds: [[0.02, 1.0], [0.05, 2.0], [0.10, 5.0]]   # last one = the threshold of paper [1]

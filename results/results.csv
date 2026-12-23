@@ -8,3 +8,4 @@ elias,WP2_e2vid,08_peanuts_running,e2vid,n0.35,netvlad,superpoint_aachen,superpo
 elias,WP1_frames,09_ziggy_flying_pieces,rgb_frames,,netvlad,superpoint_aachen,superpoint+lightglue,10,138,138,0.5355605125901237,0.43998362264219315,96.37681159420289,100.0,100.0
 elias,WP2_e2vid,09_ziggy_flying_pieces,e2vid,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,135,135,2.407759196274981,0.46683802277129266,27.40740740740741,100.0,100.0
 jan,WP2_e2vid,01_peanuts_light,e2vid,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,180,180,1.3968724167470026,0.5070188638812174,76.11111111111111,92.22222222222223,95.0
+jan,WP3_einexus,01_peanuts_light,einexus_mnn,n0.35,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,180,180,1.0226807636145328,0.5375851066702905,86.11111111111111,93.33333333333333,94.44444444444444

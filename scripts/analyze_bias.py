@@ -35,7 +35,7 @@ from scipy.stats import linregress, pearsonr, spearmanr
 
 from common import (GroundTruth, event_window, gt_camera_poses, load_alignment, load_config,
                     load_frames, pose_errors, sfm_to_world, summarize)
-from localize_queries import EVENT_KINDS, query_spec   # same GT camera definition as the localization
+from localize_queries import EVENT_KINDS, DIRECT_KINDS, query_spec   # same GT camera definition as the localization
 
 SPEED_H = 0.01          # [s] half step of the central differences
 DT_RANGE_MS = np.arange(-20, 21)
@@ -143,7 +143,7 @@ def to_json(x):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
-    ap.add_argument("--query", default="e2vid", choices=EVENT_KINDS, help="event query type")
+    ap.add_argument("--query", default="e2vid", choices=EVENT_KINDS + DIRECT_KINDS, help="event query type")
     ap.add_argument("--window", help="override events.window: count:<events per pixel> or time:<ms>")
     args = ap.parse_args()
 
