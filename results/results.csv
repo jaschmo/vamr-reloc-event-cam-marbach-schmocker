@@ -9,3 +9,8 @@ elias,WP1_frames,09_ziggy_flying_pieces,rgb_frames,,netvlad,superpoint_aachen,su
 elias,WP2_e2vid,09_ziggy_flying_pieces,e2vid,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,135,135,2.407759196274981,0.46683802277129266,27.40740740740741,100.0,100.0
 jan,WP2_e2vid,01_peanuts_light,e2vid,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,180,180,1.3968724167470026,0.5070188638812174,76.11111111111111,92.22222222222223,95.0
 jan,WP3_einexus,01_peanuts_light,einexus_mnn,n0.35,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,180,180,1.0226807636145328,0.5375851066702905,86.11111111111111,93.33333333333333,94.44444444444444
+jan_colab,WP1_frames,08_peanuts_running,rgb_frames,,netvlad,superpoint_aachen,superpoint+lightglue,10,497,497,0.6679763686226003,0.22111983339002989,97.98792756539235,100.0,100.0
+jan_colab,WP2_e2vid,08_peanuts_running,e2vid,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,496,496,1.8258032245014904,0.4700026907947953,52.82258064516129,97.37903225806451,100.0
+jan_colab,WP2_event_frame,08_peanuts_running,event_frame,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,496,496,2.083203913454943,0.4752535781930796,42.943548387096776,92.13709677419355,98.58870967741935
+jan_colab,WP2_time_surface,08_peanuts_running,time_surface,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,496,496,2.243070568150469,0.4847192993336869,41.935483870967744,86.49193548387096,94.95967741935483
+jan_colab,WP2_highpass,08_peanuts_running,highpass,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,496,496,1.9701207363331368,0.46965792096162673,47.983870967741936,95.56451612903226,99.79838709677419
