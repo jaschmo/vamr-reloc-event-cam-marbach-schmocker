@@ -30,3 +30,4 @@ jan,WP2_event_frame,01_peanuts_light,event_frame,t20ms,netvlad,superpoint_aachen
 jan,WP2_time_surface,01_peanuts_light,time_surface,t20ms,netvlad,superpoint_aachen,superpoint+lightglue,10,179,179,1.648356143999766,0.5765539099791945,64.24581005586593,85.47486033519553,87.70949720670392
 jan,WP2_highpass,01_peanuts_light,highpass,t20ms,netvlad,superpoint_aachen,superpoint+lightglue,10,179,179,1.539616789623864,0.5336752631490147,67.0391061452514,91.06145251396647,93.29608938547486
 jan,WP3_einexus,01_peanuts_light,einexus_mnn,t20ms,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,179,179,1.0985746373024912,0.5277011684139402,86.03351955307262,92.73743016759776,94.97206703910615
+jan_colab,WP3_einexus,08_peanuts_running,einexus_mnn,n0.35,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,496,496,1.6427239350363283,0.5234474921952523,58.66935483870967,97.58064516129032,99.79838709677419
