@@ -2,6 +2,118 @@
 
 Newest entry first. Short and factual; details are in the scripts' docstrings and in `results/`.
 
+## 2026-12-24 (Jan)
+
+### Done since 22.12.
+- **All four sequences now have every method on the same map and the same queries:** RGB frames,
+  E2VID, event frame, time surface, high-pass (WP2) and EI-Nexus + mutual nearest neighbour
+  (WP3), all with the window n0.35. 01, 09, 00: Jan's machine, CPU (`run=jan`); 08: Colab GPU
+  (`run=jan_colab`).
+- **Window sweep on 01 (WP4):** `scripts/sweep_windows.sh` (event images + EI-Nexus; E2VID left
+  out, ~1 h per window on a CPU).
+- `run_sequence.sh` now also runs EI-Nexus (`EINEXUS=0` skips it) and the bias analyses of all
+  event types.
+- `scripts/collect_results.sh`: copies the small result files of `outputs/<seq>/` (not in git)
+  to `results/per_sequence/<seq>/`: `comparison.{csv,png}`, `bias_analysis_*.{json,png}`,
+  `errors_*.png`, previews of the event images. **Use these for the report.**
+- Colab notebook: data and weights can come from Drive (`MyDrive/vamr/data/`, `.../weights/`;
+  the EDS server stopped answering Colab), SHA-256 check of the weights, archives unpacked into
+  the sequence folder, progress output of the Drive copies.
+
+### Results: all sequences (window n0.35, common queries per sequence)
+Median position / rotation error, recall at 2 cm / 1° and at 5 cm / 2°. Sources:
+`results/per_sequence/<seq>/comparison.csv` (08: Colab run, its files are on Jan's Drive).
+
+| sequence | frames | E2VID | **EI-Nexus** | event frame | high-pass | time surface |
+|---|---|---|---|---|---|---|
+| 00 dark (97) | 0.53 cm / 0.37°, 99.0 / 100 % | **0.87 cm**, 97.9 / 100 % | 0.97 cm, 81.4 / 96.9 % | 0.89 cm, 95.9 / 99.0 % | **0.82 cm**, 94.8 / 100 % | 1.11 cm, 75.3 / 88.7 % |
+| 01 light (179) | 0.57 cm / 0.29°, 88.3 / 91.6 % | 1.40 cm, 76.0 / 92.2 % | **1.02 cm, 86.6 / 93.9 %** | 1.47 cm, 69.3 / 88.8 % | 1.51 cm, 71.5 / 91.6 % | 1.78 cm, 57.5 / 82.7 % |
+| 08 running (496) | 0.67 cm / 0.22°, 98.0 / 100 % | 1.83 cm, 52.8 / 97.4 % | **1.64 cm, 58.5 / 97.6 %** | 2.08 cm, 42.9 / 92.1 % | 1.97 cm, 48.0 / 95.6 % | 2.24 cm, 41.9 / 86.5 % |
+| 09 ziggy (135) | 0.57 cm / 0.43°, 96.3 / 100 % | 2.48 cm, 25.9 / 100 % | **2.06 cm, 40.7 / 100 %** | 2.49 cm, 20.0 / 98.5 % | 2.51 cm, 22.2 / 100 % | 2.53 cm, 23.7 / 94.1 % |
+
+Mean offset of the good queries (rotation about camera y / forward z), from `bias_analysis_*.json`:
+
+| sequence | E2VID | EI-Nexus | event frame | high-pass | time surface |
+|---|---|---|---|---|---|
+| 00 | +0.33° / +0.40 cm | +0.37° / +0.10 cm | +0.32° / +0.35 cm | +0.33° / +0.43 cm | +0.31° / +0.45 cm |
+| 01 | ≈ +0.33° / +0.95 cm (Elias) | +0.39° / +0.64 cm | +0.34° / +1.06 cm | +0.40° / +1.19 cm | +0.39° / +1.26 cm |
+| 09 | +0.29° / +2.22 cm | +0.32° / +1.75 cm | +0.23° / +2.28 cm | +0.33° / +2.39 cm | +0.34° / +2.35 cm |
+
+- **EI-Nexus is the best event method on 01, 08 and 09, but not on 00 (dark)**: there it is behind
+  E2VID, high-pass and event frame (81 % vs 98 % at 2 cm / 1°). Cause still open (fewer or worse
+  keypoints in the dark? domain gap?); see the open tasks.
+- **Every event method has the rotation offset of about +0.3–0.4° about y in every sequence;**
+  the frames do not. This confirms the cam1 calibration as the cause (see the 21.12. findings).
+- **The forward offset depends on the sequence, not on the method** (00 ≈ +0.4, 01 ≈ +1, 08 ≈
+  +1.7, 09 ≈ +2.3 cm). EI-Nexus has the smallest one everywhere, which explains much of its lead at
+  2 cm. On 08 and 09 almost all event queries are within 5 cm / 2°, so the 2 cm recall there
+  mostly measures this offset, not the feature method.
+- Our frames and E2VID numbers agree with Elias's runs of 18.12. within RANSAC noise (e.g. 09
+  E2VID 2.48 vs 2.41 cm, 00 0.87 vs 0.83 cm).
+
+Window sweep on 01 (median position error / recall at 2 cm / 1°, 179 common queries; n = events
+per pixel, n0.35 ≈ 11 ms median here):
+
+| method | n0.1 | n0.35 | n0.7 | n1.4 | t20ms |
+|---|---|---|---|---|---|
+| EI-Nexus | 1.18 cm / 81.6 % | 1.02 / 86.6 | 1.02 / 87.2 | 1.03 / 89.9 | 1.10 / 86.0 |
+| high-pass | 1.68 / 58.1 | 1.51 / 71.5 | 1.49 / 69.3 | 1.47 / 72.1 | 1.54 / 67.0 |
+| event frame | 3.08 / 35.2 | 1.47 / 69.3 | 1.49 / 68.2 | 2.43 / 31.8 | 1.47 / 63.7 |
+| time surface | 5.29 / 27.9 | 1.78 / 57.5 | 1.60 / 68.2 | 1.58 / 63.7 | 1.65 / 64.2 |
+
+- n0.1 (~3 ms) is too short for all methods; the event frame smears at n1.4; EI-Nexus barely
+  depends on the window; a fixed time window is not better than a fixed event count.
+- One sequence only and chosen on the test data: 1 % ≈ 2 queries. A check on 09 or 00 with a
+  window fixed in advance (e.g. n0.7) is still open.
+
+### For Elias: what is left to finish the project and the report
+
+**1. Merge branch `wp2-baselines-colab` into `master`.** Follow "For Elias: ... how to merge"
+in the 21.12. entry below; it is still valid. Two differences:
+- You do not need to re-run anything: all results are in `results/results.csv` and
+  `results/per_sequence/`. Steps 3–4 there (links and the test on 09) are only needed if you want
+  to run scripts on your own outputs.
+- To run EI-Nexus yourself, do setup step 5 of the README first (clone + checkpoint).
+After the merge, set `BRANCH = "master"` in the first code cell of `colab/run_sequence.ipynb`
+and commit.
+
+**2. Which numbers to use in the report**
+- One consistent set, every method on the same map and queries: `run=jan` for 00, 01, 09 and
+  `run=jan_colab` for 08, window `n0.35`. Main table = the table above
+  (`results/per_sequence/<seq>/comparison.csv`, common queries).
+- Your `run=elias` rows (frames + E2VID, 18.12.) stay in `results.csv`; they agree within noise
+  and can be mentioned as a repeatability check.
+- Figures: `results/per_sequence/<seq>/` (comparison, bias analyses, error plots, previews of
+  every event representation) and your `results/figures/`.
+
+**3. Write the report** (we hand in one report together). Proposed structure, with what each part
+must contain:
+
+| section | content | where to find it |
+|---|---|---|
+| Introduction | task, EDS dataset, the four sequences and why (dark, light, fast motion, other scene) | README, your 18.12. entry |
+| WP1 map + frame localization | hloc pipeline (NetVLAD retrieval, SuperPoint, LightGlue, PnP-RANSAC), **interleaved map/query split (map every 10th frame, queries halfway) and that it is optimistic** (Pablo), alignment to mocap: joint Sim(3) + hand-eye `T_body_cam` (`refine_sim3_handeye`), **our own hand-eye estimate** (Pablo: fine, describe it) | `build_map.py`, `common.py` |
+| WP2 event images | E2VID run continuously, **only past events** (Pablo: say so); baselines event frame, time surface, high-pass (Scheerlinck 2018); window definition (events per pixel, ending at the query time); cam1 intrinsics, GT of the event camera | `reconstruct_e2vid.py`, `make_event_images.py`, `event_io.py` |
+| WP3 EI-Nexus | event extractor distilled from SuperPoint, so its descriptors match our map directly (checked: identical image SuperPoint weights); voxel grid with 16 bins, undistorted events, MVSEC checkpoint, mutual nearest neighbour, E2VID retrieval pairs; **domain gap** (Pablo: report it): MVSEC/DAVIS346 346×260 and 0.4 s windows vs. EDS 640×480 and ~11 ms | `einexus_features.py`, 22.12. entry |
+| Evaluation | metrics (median errors, recall at 2 cm / 1°, 5 cm / 2°, 10 cm / 5°), common query sets, queries without events skipped | `localize_queries.py`, `compare_queries.py` |
+| Results | main table (all sequences × methods), window sweep, bias table, example images | tables above |
+| Discussion | calibration offset about y (all event methods, all sequences; Kalibr σ ±0.025°, so ~13σ); sequence-dependent forward offset; EI-Nexus best except in the dark; when E2VID pays off; limits: optimistic split, one window chosen on 01, runtimes not representative (CPU / 16 W GPU / Colab) | 21.12. and 18.12. findings |
+| Conclusion | event images localize in an RGB map at ~1–2.5 cm / ~0.5°; a learned direct event matcher (EI-Nexus) is the best on 3 of 4 sequences without any training on EDS; the remaining gap to the frames is mostly a systematic calibration offset | |
+
+**4. Still open (agree with Jan who takes what; in order of value for the report)**
+1. **00: why EI-Nexus is weaker in the dark.** Compare its inspection images
+   (`outputs/00_peanuts_dark/einexus_mnn_n0.35/images/`, on Jan's machine; or run EI-Nexus on your
+   own 00 outputs, ~5 min CPU) and inlier counts with 01; one or two sentences and a figure are
+   enough.
+2. **Leave-one-sequence-out rotation correction** (your earlier suggestion): estimate the y offset
+   on three sequences, apply it to the fourth. If it transfers, the calibration explanation is
+   confirmed.
+3. **Window check on 09 or 00** with a window fixed in advance:
+   `scripts/sweep_windows.sh configs/09_ziggy_flying_pieces.yaml count:0.7` (~45 min CPU).
+4. **08 failures** around frames 2955–3005: look at the E2VID and EI-Nexus images.
+5. Optional: WP3 step 2 (EI-Nexus fine-tuned LightGlue, needs undistorted map images); comparison
+   with the EDS hand-eye result. Otherwise mention them as future work.
+
 ## 2026-12-22 (Jan)
 
 ### Supervisor's answers (Pablo, by email)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Full pipeline for one sequence: map -> E2VID -> localize RGB frames -> localize E2VID images
-# -> simple event images (event frame, time surface, high-pass) and their localization -> comparison.
+# -> simple event images (event frame, time surface, high-pass) and their localization
+# -> EI-Nexus features and their localization (WP3; EINEXUS=0 skips it) -> comparison -> bias analyses.
 # All event types use the window of events.window in the config.
 #
 # Usage (from anywhere):
@@ -69,8 +70,19 @@ run_step "event_images"      "$PYTHON" scripts/make_event_images.py --config "$C
 for KIND in event_frame time_surface highpass; do
     run_step "localize_$KIND" "$PYTHON" scripts/localize_queries.py --config "$CONFIG" --query $KIND
 done
+# WP3: EI-Nexus event features matched against the map (needs the clone and checkpoint of README
+# setup step 5, and the E2VID retrieval pairs from localize_e2vid). EINEXUS=0 skips it.
+if [[ ${EINEXUS:-1} != 0 ]]; then
+    run_step "einexus_features"     "$PYTHON" scripts/einexus_features.py --config "$CONFIG"
+    run_step "localize_einexus_mnn" "$PYTHON" scripts/localize_queries.py --config "$CONFIG" --query einexus_mnn
+fi
 run_step "compare"           "$PYTHON" scripts/compare_queries.py   --config "$CONFIG"
+BIAS_KINDS="e2vid event_frame time_surface highpass"
+if [[ ${EINEXUS:-1} != 0 ]]; then BIAS_KINDS="$BIAS_KINDS einexus_mnn"; fi
+for KIND in $BIAS_KINDS; do
+    run_step "analyze_bias_$KIND" "$PYTHON" scripts/analyze_bias.py --config "$CONFIG" --query $KIND
+done
 
 echo
 echo "=== all steps done in $((SECONDS / 60)) min $((SECONDS % 60)) s"
-grep -h "^\[result\] [a-z0-9_]*: localized" "$LOG" || true
+grep -h "^\[result\] [a-z0-9_.]*: localized" "$LOG" || true
