@@ -1,0 +1,84 @@
+{
+  "E2VID": {
+    "block": {
+      "median_t_cm": 5.5015,
+      "median_z_cm": 5.364355043030596,
+      "median_inliers": 666.5,
+      "median_depth_m": 5.2374877593843046,
+      "over_5cm": 6,
+      "n": 6,
+      "retrieval_nearest_m_max": 0.0620178202731745
+    },
+    "context": {
+      "median_t_cm": 2.1630000000000003,
+      "median_z_cm": 2.070502902321099,
+      "median_inliers": 550.5,
+      "median_depth_m": 4.8500670920345295,
+      "over_5cm": 0,
+      "n": 30
+    }
+  },
+  "EI-Nexus": {
+    "block": {
+      "median_t_cm": 5.281499999999999,
+      "median_z_cm": 5.158486404733539,
+      "median_inliers": 726.5,
+      "median_depth_m": 5.276222744830619,
+      "over_5cm": 3,
+      "n": 6,
+      "retrieval_nearest_m_max": 0.05870858856420378
+    },
+    "context": {
+      "median_t_cm": 2.2880000000000003,
+      "median_z_cm": 2.124267527203824,
+      "median_inliers": 541.0,
+      "median_depth_m": 4.74267983599367,
+      "over_5cm": 3,
+      "n": 30
+    }
+  },
+  "RGB frame": {
+    "block": {
+      "median_t_cm": 0.40449999999999997,
+      "median_z_cm": 0.0044260668745308845,
+      "median_inliers": 754.5,
+      "median_depth_m": 5.336304819095244,
+      "over_5cm": 0,
+      "n": 6,
+      "retrieval_nearest_m_max": 0.05567200352781784
+    },
+    "context": {
+      "median_t_cm": 0.5035000000000001,
+      "median_z_cm": 0.23418719097269947,
+      "median_inliers": 603.5,
+      "median_depth_m": 5.00368799724639,
+      "over_5cm": 0,
+      "n": 30
+    }
+  },
+  "event frame": {
+    "block": {
+      "median_t_cm": 5.131,
+      "median_z_cm": 5.010858539541749,
+      "median_inliers": 598.5,
+      "median_depth_m": 5.083566720408495,
+      "over_5cm": 3,
+      "n": 6,
+      "retrieval_nearest_m_max": 0.41638524939215366
+    },
+    "context": {
+      "median_t_cm": 4.072,
+      "median_z_cm": 3.4741673687971915,
+      "median_inliers": 513.0,
+      "median_depth_m": 4.469585300488366,
+      "over_5cm": 10,
+      "n": 30
+    }
+  },
+  "speed": {
+    "block_v_median": 0.6392316199085277,
+    "block_w_median": 27.330218067152295,
+    "context_v_median": 0.5670240419935384,
+    "context_w_median": 34.88964142273028
+  }
+}
