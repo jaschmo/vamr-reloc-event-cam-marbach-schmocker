@@ -7,6 +7,8 @@ only their top 1024 query keypoints by score, as many as EI-Nexus keeps (--max-q
 E2VID + LightGlue is the default E2VID run (its own pairs ARE the E2VID pairs); EI-Nexus + NN-mutual
 is the default EI-Nexus run.
 Study "einexus_window": EI-Nexus (NN-mutual, E2VID pairs) with count:0.35 vs count:1.4.
+Study "einexus_pairs": EI-Nexus (NN-mutual, n0.35) with the retrieval pairs of E2VID vs. those of the
+event frame (NetVLAD on the event frame): does EI-Nexus need an image reconstruction at all?
 
 Per sequence and variant, on the queries common to all variants of the study:
   raw             median position / rotation error, recall at 2 cm / 1 deg and 5 cm / 2 deg
@@ -77,6 +79,10 @@ MATCHER_PAIRS = [("E2VID + LightGlue", "E2VID + NN-mutual"),
 WINDOWS = {"EI-Nexus n0.35": ("einexus_mnn", "count:0.35", "einexus_mnn_n0.35"),
            "EI-Nexus n1.4": ("einexus_mnn", "count:1.4", "einexus_mnn_n1.4")}
 WINDOW_PAIRS = [("EI-Nexus n1.4", "EI-Nexus n0.35")]
+# retrieval without any image reconstruction: EI-Nexus with the event frame's NetVLAD pairs
+EIN_PAIRS = {"EI-Nexus, E2VID pairs": ("einexus_mnn", "count:0.35", "einexus_mnn_n0.35"),
+             "EI-Nexus, event frame pairs": ("einexus_mnn", "count:0.35", "einexus_mnn_n0.35_p-event_frame_n0.35")}
+EIN_PAIRS_TESTS = [("EI-Nexus, event frame pairs", "EI-Nexus, E2VID pairs")]
 
 
 def load_variant(cfg, kind, win, out_name):
@@ -186,6 +192,7 @@ def study(name, variants, pairs, sequences):
 def main():
     res_m, rows_m = study("matchers", MATCHERS, MATCHER_PAIRS, SEQUENCES)
     res_w, rows_w = study("einexus_window", WINDOWS, WINDOW_PAIRS, SEQUENCES)
+    res_p, rows_p = study("einexus_pairs", EIN_PAIRS, EIN_PAIRS_TESTS, SEQUENCES)
     # window durations of EI-Nexus per sequence (timestamps.txt of the feature run)
     durations = {}
     for seq in SEQUENCES:
@@ -200,8 +207,9 @@ def main():
             "independent. CLEAR = p < 0.05 with and without the longest block of consecutive queries "
             "favouring the winner.")
     Path("results/variant_comparison.json").write_text(json.dumps(
-        dict(matchers=res_m, einexus_window=res_w, einexus_window_ms=durations, note=note), indent=2, default=to_json))
-    pd.DataFrame(rows_m + rows_w).to_csv("results/variant_comparison.csv", index=False)
+        dict(matchers=res_m, einexus_window=res_w, einexus_pairs=res_p, einexus_window_ms=durations, note=note),
+        indent=2, default=to_json))
+    pd.DataFrame(rows_m + rows_w + rows_p).to_csv("results/variant_comparison.csv", index=False)
 
     # figure: recall at 2 cm / 1 deg, raw and offset removed, per sequence and matcher variant
     fig, axes = plt.subplots(1, len(res_m), figsize=(6.5 * len(res_m), 5), sharey=True)
