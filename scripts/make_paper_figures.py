@@ -66,8 +66,9 @@ def errors(seq, kind, window=None):
     return d
 
 
-def legend_top(fig, labels, ncol=3):
-    handles = [plt.Line2D([], [], color=METHODS[m][1], marker=METHODS[m][2], label=m) for m in labels]
+def legend_top(fig, labels, ncol=3, rgb_dashed=False):
+    handles = [plt.Line2D([], [], color="k", ls="--", label=m) if (m == "RGB frames" and rgb_dashed) else
+               plt.Line2D([], [], color=METHODS[m][1], marker=METHODS[m][2], label=m) for m in labels]
     fig.legend(handles=handles, loc="upper center", ncol=ncol, frameon=False, handlelength=1.6,
                columnspacing=1.0, borderaxespad=0.2)
 
@@ -120,7 +121,7 @@ def fig_b():
         ax.text(0.04, 0.95, f"{SHORT[seq]} (N={len(common)})", transform=ax.transAxes, va="top")
         ax.grid(alpha=.3, lw=0.4)
     axes[0].set_ylabel("median position error [cm]")
-    legend_top(fig, list(METHODS))
+    legend_top(fig, list(METHODS), rgb_dashed=True)
     fig.tight_layout(rect=(0, 0, 1, 0.8), pad=0.3, w_pad=0.4)
     save(fig, "window_sweep")
     pd.DataFrame(rows).to_csv("results/window_sweep_elias.csv", index=False)
