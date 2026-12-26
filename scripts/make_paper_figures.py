@@ -118,11 +118,11 @@ def fig_b():
         ax.set_xticks(ns, [f"{n:g}" for n in ns]); ax.minorticks_off()
         ax.set_yticks([0.5, 1, 2, 5], ["0.5", "1", "2", "5"])
         ax.set_xlabel("window $n$ [events/pixel]")
-        ax.text(0.04, 0.95, f"{SHORT[seq]} (N={len(common)})", transform=ax.transAxes, va="top")
+        ax.set_title(f"{SHORT[seq]} (N={len(common)})", fontsize=7, pad=3)   # above the panel (print)
         ax.grid(alpha=.3, lw=0.4)
     axes[0].set_ylabel("median position error [cm]")
     legend_top(fig, list(METHODS), rgb_dashed=True)
-    fig.tight_layout(rect=(0, 0, 1, 0.8), pad=0.3, w_pad=0.4)
+    fig.tight_layout(rect=(0, 0, 1, 0.78), pad=0.3, w_pad=0.4)
     save(fig, "window_sweep")
     pd.DataFrame(rows).to_csv("results/window_sweep_elias.csv", index=False)
 
@@ -243,7 +243,8 @@ def fig_e():
             img = cv2.cvtColor(cv2.resize(img, (W_IMG, int(480 * sc)), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)
             ax.imshow(img)
             if ob:
-                kp = np.array([o[0] for o in ob]) * sc
+                # pixel centres: x_display = (x + 0.5) * scale - 0.5 (keypoints are float16 in the logs)
+                kp = (np.array([o[0] for o in ob], dtype=np.float64) + 0.5) * sc - 0.5
                 ax.scatter(kp[:, 0], kp[:, 1], s=1.2, c="#56B4E9", linewidths=0)
             ax.set_xlim(0, W_IMG); ax.set_ylim(480 * sc, 0); ax.axis("off")
             if k == "map":
