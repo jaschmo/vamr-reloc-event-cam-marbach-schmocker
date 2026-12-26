@@ -14,8 +14,11 @@ colorblind-safe colour (Okabe-Ito) and marker per method everywhere.
   e) example_queries.pdf       two example queries of 01 (easy, hard), 17.5 cm x 6 cm, see fig_e
 All run=elias, official calibration, every event method evaluated at the end of its window.
 
-Usage (from the repository root):  python scripts/make_paper_figures.py [--only a,b,c,d]
+Usage (from the repository root):  python scripts/report/make_paper_figures.py [--only a,b,c,d]
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import argparse
 from pathlib import Path
 

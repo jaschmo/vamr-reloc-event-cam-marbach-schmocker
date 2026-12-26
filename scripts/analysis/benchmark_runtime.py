@@ -27,10 +27,13 @@ ms per window, real-time factor = processing time / stream time covered, and the
 interval (number of windows between two queries x ms per window).
 
 Run it ALONE, with nothing else on the GPU. Usage (from the repository root):
-    python scripts/benchmark_runtime.py --config configs/01_peanuts_light.yaml [--queries 50]
+    python scripts/analysis/benchmark_runtime.py --config configs/01_peanuts_light.yaml [--queries 50]
 Output: results/runtime_benchmark.json, results/runtime_benchmark.csv (per query and stage),
         results/runtime_power_log.csv (nvidia-smi samples)
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import argparse
 import json
 import platform

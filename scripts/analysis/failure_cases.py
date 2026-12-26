@@ -9,9 +9,12 @@ Figure: error, z error, depth and speed over time with the block shaded; below, 
 block for all four methods (query | the same map image, PnP inlier lines, as figure_examples.py).
 
 Analysis only. Usage (from the repository root):
-    python scripts/failure_cases.py --config configs/08_peanuts_running.yaml --first 2955 --last 3005
+    python scripts/analysis/failure_cases.py --config configs/08_peanuts_running.yaml --first 2955 --last 3005
 Output: results/failure_<seq>_<first>-<last>.{csv,json}, results/figures/failure_<seq>_<first>-<last>.jpg
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import argparse
 import json
 from pathlib import Path

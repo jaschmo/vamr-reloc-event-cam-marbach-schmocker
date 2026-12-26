@@ -17,9 +17,12 @@ rotation error and recall at 2 cm / 1 deg, raw and after removing the run's mean
 of analyze_bias.py), and the ranking of the types by each measure.
 
 Analysis only. Usage (from the repository root):
-    python scripts/eval_time_convention.py
+    python scripts/analysis/eval_time_convention.py
 Output: results/time_convention.{json,csv}
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 from pathlib import Path
 

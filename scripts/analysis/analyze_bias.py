@@ -11,14 +11,17 @@ Follow-up checks, which calibration parameter could cause the bias:
   7. 2-fold cross-validated bias correction: how much of the events-vs-frames gap is a fixed offset
 
 Run from the repository root, after localize_queries.py --query frames / --query <kind>:
-    python scripts/analyze_bias.py --config configs/01_peanuts_light.yaml
-    python scripts/analyze_bias.py --config configs/01_peanuts_light.yaml --query time_surface --window time:20
+    python scripts/analysis/analyze_bias.py --config configs/01_peanuts_light.yaml
+    python scripts/analysis/analyze_bias.py --config configs/01_peanuts_light.yaml --query time_surface --window time:20
 
 Analysis only: reads the per-query CSVs and the hloc logs, changes nothing else.
 Output (<name> = event query name, e.g. e2vid_n0.35): printed tables,
         <output_dir>/bias_analysis_<name>.png and
         <output_dir>/bias_analysis_<name>.json (all numbers of sections 1-7, for citing in the report)
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import argparse
 import json
 import pickle

@@ -17,9 +17,12 @@ Reported per held-out sequence: median rotation and position error before/after,
 the frames and next to the in-sequence 2-fold correction (analyze_bias.py, uses the sequence's own GT).
 
 Analysis only. Usage (from the repository root, after localize_queries.py of the type on all sequences):
-    python scripts/loso_rotation.py [--query e2vid] [--window count:0.35]
+    python scripts/analysis/loso_rotation.py [--query e2vid] [--window count:0.35]
 Output: results/loso_rotation_<name>.json and a printed table.
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import argparse
 import json
 from pathlib import Path

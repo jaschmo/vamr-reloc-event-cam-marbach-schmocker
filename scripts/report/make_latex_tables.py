@@ -14,8 +14,11 @@ retrieval + LightGlue for the image types, E2VID pairs + mutual nearest neighbou
 window n0.35. Failed queries count as infinitely wrong. Jan's event frame used the mean event time,
 so its difference is computed against Elias's mean-time numbers (same convention).
 
-Usage (from the repository root):  python scripts/make_latex_tables.py
+Usage (from the repository root):  python scripts/report/make_latex_tables.py
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 from pathlib import Path
 

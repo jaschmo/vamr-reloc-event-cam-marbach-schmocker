@@ -6,9 +6,12 @@ event rate in 10 ms bins over every sequence and lists, for every query, whether
 LOOKBACK_MS before it contain bins at the limit (>= 90 % of that plateau) or empty bins, with the
 errors of all methods at that query (run=elias default runs, window n0.35).
 
-Analysis only. Usage (from the repository root):  python scripts/check_readout_limit.py
+Analysis only. Usage (from the repository root):  python scripts/analysis/check_readout_limit.py
 Output: results/readout_limit.{json,csv}
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 from pathlib import Path
 

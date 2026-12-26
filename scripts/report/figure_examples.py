@@ -13,9 +13,12 @@ map image (from the SfM model's tracks). EI-Nexus panel: its inspection image (e
 raw sensor coordinates) with all its keypoints in green.
 
 Usage (from the repository root, after localizing frames, e2vid, event_frame, einexus_mnn):
-    python scripts/figure_examples.py --config configs/01_peanuts_light.yaml
+    python scripts/report/figure_examples.py --config configs/01_peanuts_light.yaml
 Output: results/figures/<seq>_examples.jpg and the caption in results/figures/<seq>_examples.txt
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import argparse
 import pickle
 from pathlib import Path

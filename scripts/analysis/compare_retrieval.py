@@ -12,9 +12,12 @@ Retrieval quality of both sources: share of queries whose TRUE nearest map image
 image whose aligned camera centre is closest to the query's GT camera position; RGB rig at the query
 time) is among the 10 retrieved map images, and among the top 1.
 
-Analysis only. Usage (from the repository root):  python scripts/compare_retrieval.py
+Analysis only. Usage (from the repository root):  python scripts/analysis/compare_retrieval.py
 Output: results/einexus_pairs.json
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 from pathlib import Path
 

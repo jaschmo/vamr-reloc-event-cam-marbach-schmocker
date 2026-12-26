@@ -17,10 +17,13 @@ Per sequence, from the raw events of the n0.35 window that ends at each query ti
                    (a proxy for noise, not a calibrated noise measurement)
 
 Analysis only. Usage (from the repository root):
-    python scripts/analyze_dark.py
+    python scripts/analysis/analyze_dark.py
 Output: results/dark_analysis.json, results/figures/dark_analysis.png,
         results/figures/dark_examples.png (EI-Nexus inspection images of typical queries)
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 import pickle
 from pathlib import Path

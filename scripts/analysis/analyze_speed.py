@@ -17,10 +17,13 @@ Caveat: pooled bins mix sequences, and the fast bins are mostly 08 (fast motion)
 forward offset; the per-sequence tables separate speed from sequence.
 
 Analysis only. Usage (from the repository root):
-    python scripts/analyze_speed.py
+    python scripts/analysis/analyze_speed.py
 Output: results/speed_bins.csv (all bins), results/speed_bins.json,
         results/figures/speed_bins.png (pooled), results/figures/speed_bins_per_sequence.png
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 from pathlib import Path
 

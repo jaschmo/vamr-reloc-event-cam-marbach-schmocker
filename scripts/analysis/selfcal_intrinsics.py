@@ -42,9 +42,12 @@ focal length change between recording sessions (00, 01: 13.02.; 08: 17.02.; 09: 
                bundle adjustment with FREE cam0 intrinsics on COPIES of the maps
                (<output_dir>/sfm_ba_free_cam0/), change per sequence
 
-Usage (from the repository root):  python scripts/selfcal_intrinsics.py [--part cam1|cam0|all|persequence|cam0ba]
+Usage (from the repository root):  python scripts/analysis/selfcal_intrinsics.py [--part cam1|cam0|all|persequence|cam0ba]
 Output: results/selfcal_intrinsics.json, results/latex/selfcal.tex
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 import pickle
 from pathlib import Path

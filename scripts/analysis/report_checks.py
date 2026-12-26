@@ -11,9 +11,12 @@
   4. length of the fitted hand-eye translation T_BC per sequence
 (Check 2 and 3b are answered from existing files; see the printout.)
 
-Usage (from the repository root):  python scripts/report_checks.py
+Usage (from the repository root):  python scripts/analysis/report_checks.py
 Output: results/report_checks.json
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 from pathlib import Path
 

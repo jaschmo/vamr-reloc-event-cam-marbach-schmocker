@@ -25,10 +25,13 @@ all favour the winner is removed and the test repeated; a difference is only cal
 p < 0.05 with and without that block.
 
 Analysis only. Usage (from the repository root):
-    python scripts/compare_variants.py
+    python scripts/analysis/compare_variants.py
 Output: results/variant_comparison.json, results/variant_comparison.csv,
         results/figures/matcher_comparison.png
 """
+import sys, pathlib  # pipeline modules (scripts/) and shared analysis code on the import path
+_S = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_S), str(_S / "analysis"), str(_S / "report")]
 import json
 from pathlib import Path
 

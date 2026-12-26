@@ -80,7 +80,7 @@ run_step "compare"           "$PYTHON" scripts/compare_queries.py   --config "$C
 BIAS_KINDS="e2vid event_frame time_surface highpass"
 if [[ ${EINEXUS:-1} != 0 ]]; then BIAS_KINDS="$BIAS_KINDS einexus_mnn"; fi
 for KIND in $BIAS_KINDS; do
-    run_step "analyze_bias_$KIND" "$PYTHON" scripts/analyze_bias.py --config "$CONFIG" --query $KIND
+    run_step "analyze_bias_$KIND" "$PYTHON" scripts/analysis/analyze_bias.py --config "$CONFIG" --query $KIND
 done
 
 echo
