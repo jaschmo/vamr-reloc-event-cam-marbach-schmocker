@@ -2,6 +2,108 @@
 
 Newest entry first. Short and factual; details are in the scripts' docstrings and in `results/`.
 
+## 2026-12-26 (Elias, late)
+
+All `run=elias`, window n0.35 unless noted, common queries per sequence.
+
+### Rule: "window end" = time of the LAST event, for every event method
+- E2VID already used it; event frame, time surface, high-pass and EI-Nexus used t_q. Both agree
+  within microseconds except in a gap of the event stream: **01 frame 1755 (122 ms) and 1595
+  (13 ms)** are the only affected queries. Time surface / high-pass images change there (decay
+  reference); those runs were re-localized, everything else re-evaluated with the new
+  `localize_queries.py --evaluate-only` (same poses, new image times). Sweep outputs too.
+- Changes (01 only): time surface 5 cm 84.4 → 85.0 %; high-pass 1.59 → 1.56 cm, 2 cm 68.9 →
+  69.4 %; EI-Nexus 2 cm 83.9 → 84.4 %; matcher table 01 rows +0.5…+1.1 pp. No conclusion changes.
+- The example figure's rule now picks frame 1715 as the hard query (1755 is no longer hard for
+  EI-Nexus).
+
+### 01 frame 1755: a gap in the event stream
+Map frames 1750 / 1760 are registered (216 / 271 3D points); the RGB query retrieves them first
+(roll vs. them +5.6° / −6.4°). Before the query the event rate sits on a flat **~48.7 million
+events/s plateau (readout limit)** during a fast roll (114 °/s at the query, almost all about the
+optical axis; up to 255 °/s at 1740), then **no events for 234 ms** (122 ms before to 112 ms after the
+query). All event methods see the scene of 122 ms earlier. E2VID (GT at its last event) 0.67 cm;
+EI-Nexus was 10.2 cm / 12.4° with GT at t_q = almost exactly the motion during the gap, now 1.48 cm
+under the new rule. The event frame fails for another reason: its own NetVLAD retrieval misses all
+nearby map images (8 inliers); why is not clear (its image is sharp).
+
+### Readout limit — `scripts/check_readout_limit.py`, `results/readout_limit.{json,csv}`
+Bins at ≥ 90 % of the plateau: 01 77 bins (3.2 % of the sequence) + 26 empty bins, 08 6 bins, 00 / 09
+none. Queries with the limit or a gap in the last 300 ms: **01: 24 of 180 (all frames 1515–1785),
+08: 5 of 502**. 01 frames 1515–1605: all methods fail, RGB too (weak map region and saturation
+coincide); 01 1615–1785: RGB fine, event frame / time surface fail sporadically, E2VID / high-pass /
+EI-Nexus mostly ≤ 2 cm; 08: no effect (≤ 2.7 cm).
+
+### Window sweep (all 5 event methods) — `results/window_sweep_elias.csv`, `figures/paper/window_sweep.pdf`
+Median position error [cm] / recall 2 cm / 1° [%] / recall 5 cm / 2° [%]:
+
+| 01 (180) | n0.1 | n0.35 | n0.7 | n1.4 |
+|---|---|---|---|---|
+| E2VID | 1.37 / 74.4 / 92.8 | 1.35 / 74.4 / 92.2 | 1.40 / 73.9 / 92.8 | 1.36 / 76.1 / 93.3 |
+| event frame | 3.39 / 30.6 / 56.1 | 1.69 / 60.6 / 91.1 | 1.74 / 61.1 / 92.2 | 1.54 / 67.2 / 90.0 |
+| time surface | 9.06 / 23.9 / 45.6 | 1.67 / 53.9 / 85.0 | 1.62 / 63.9 / 87.8 | 1.66 / 61.7 / 90.0 |
+| high-pass | 1.74 / 57.2 / 83.3 | 1.56 / 69.4 / 91.1 | 1.53 / 71.7 / 90.6 | 1.51 / 73.3 / 93.3 |
+| EI-Nexus | 1.11 / 78.9 / 91.1 | 1.05 / 84.4 / 93.9 | 0.96 / 86.7 / 92.8 | 0.97 / 89.4 / 93.3 |
+
+| 08 (496) | n0.35 | n0.7 | n1.4 |
+|---|---|---|---|
+| E2VID | 1.84 / 53.6 / 97.6 | 1.79 / 52.8 / 98.0 | 1.78 / 55.2 / 97.8 |
+| event frame | 2.03 / 47.8 / 92.5 | 2.03 / 46.8 / 95.6 | 1.96 / 49.6 / 95.6 |
+| time surface | 2.19 / 41.5 / 87.9 | 2.09 / 44.0 / 92.7 | 2.10 / 44.0 / 93.1 |
+| high-pass | 1.98 / 48.4 / 95.4 | 1.94 / 49.0 / 97.4 | 1.96 / 48.6 / 97.4 |
+| EI-Nexus | 1.63 / 60.1 / 97.0 | 1.65 / 60.1 / 98.2 | 1.58 / 61.9 / 97.6 |
+
+- **E2VID barely depends on the window** (01: 1.35–1.40 cm; its recurrent state carries information
+  across windows). n0.1 (~3 ms) is too short for every memoryless method. On 08 all methods are
+  flat (the forward offset dominates the 2 cm recall). EI-Nexus gains up to n0.7–1.4 on 01.
+- One step (08 EI-Nexus n0.7) crashed on an HDF5 file lock between parallel jobs and was repeated.
+
+### High-pass with Scheerlinck's constant tau = 1/(2π) s ≈ 159 ms (`highpass_ct`)
+Median / 2 cm / 1° / 5 cm / 2°, constant tau vs. our tau = window duration: 00 0.93 / 79.4 / 92.8 vs
+0.83 / 94.8 / 99.0; 01 1.64 / 66.1 / 83.9 vs 1.56 / 69.4 / 91.1; 08 2.29 / 41.1 / 82.9 vs 1.98 / 48.4 /
+95.4; 09 2.47 / 23.7 / 100 vs 2.53 / 25.2 / 100. **The constant tau is worse or equal: our high-pass
+baseline is not unfairly weak.**
+
+### EI-Nexus with the event frame's retrieval pairs — `scripts/compare_retrieval.py`, `results/einexus_pairs.json`
+Criterion fixed before the run: "similar" = recall at 2 cm / 1° and 5 cm / 2° within 3 pp on every sequence.
+Δ (event frame pairs − E2VID pairs): 00 −5.2 / −4.1 pp, 01 −2.2 / −2.2, 08 −3.0 / −1.0, 09 −0.7 / 0.0 →
+**"worse"** (00 exceeds 3 pp; differing queries listed in the JSON). The true nearest map image is
+among the 10 retrieved: E2VID pairs 80 / 91 / 64 / 93 %, event frame pairs 65 / 67 / 43 / 75 %
+(00 / 01 / 08 / 09). Runtime with event frame pairs ≈ 265 ms instead of 1066 ms.
+
+### Exploratory calibration test (the idea came from the data) — `results/selfcal_sessions.json`
+Hypothesis: the focal length changed between sessions (00 / 01: 13.02., 08: 17.02., 09: 21.02.).
+cam1 intrinsics from each sequence alone (E2VID, no GT), applied to all four:
+
+| forward offset [cm] / recall 2 cm / 1° [%] | → 00 | → 01 | → 08 | → 09 |
+|---|---|---|---|---|
+| official | +0.39 / 97.9 | +0.94 / 73.9 | +1.71 / 53.4 | +2.21 / 27.4 |
+| from 00 (Δfx +4.96 px) | −0.74 / 93.8 | −0.70 / 87.8 | +0.52 / 90.5 | +0.73 / 90.4 |
+| from 01 (Δfx +4.16 px) | −0.66 / 96.9 | −0.52 / 87.8 | +0.62 / 89.5 | +0.91 / 90.4 |
+| from 08 (Δfx +8.27 px) | −1.81 / 55.7 | −2.27 / 27.8 | −0.73 / 96.8 | −0.63 / 91.9 |
+| from 09 (Δfx +7.56 px) | −1.55 / 72.2 | −2.02 / 42.8 | −0.50 / 97.2 | −0.42 / 91.1 |
+
+Prediction (fixed before the run): P1 Δfx(00, 01) < Δfx(08, 09) by > 0.73 px — **holds**; P3 no
+transfer across the pairs — **holds**; P2 transfer within the pairs (|forward| ≤ 0.5 cm and recall
+within 5 pp) — **fails** in 3 of 4 directions, only on the forward criterion (−0.52…−0.70 cm; recall
+within the pairs as good as the own estimate). **The prediction does not hold.** Even the in-sample
+estimates overshoot to −0.4…−0.7 cm.
+cam0 with free intrinsics (bundle adjustment on map copies `outputs/<seq>/sfm_ba_free_cam0/`): fx
++0.40 / +0.05 / −0.35 / −0.52 %, principal point +15…+22 px, reprojection error −0.01 px: the
+principal point is not determined, fx shows no session pattern (00 and 01 differ by 0.35 %) — no
+evidence for a cam0 change. **No more calibration tests.**
+
+### GT frame: event camera or RGB camera? — `scripts/check_gt_frame.py`, `results/gt_frame_check.json`
+T_EC (cam1 `T_cn_cnm1`): rotvec (1.52, −0.87, 0.09)°, t (−0.50, −0.09, −1.77) cm. Fitted T_BC: rotvec
+(1.47…1.88, −0.77…−1.12, −0.18…−0.50)°, t (−1.6…−2.8, +0.5…+1.5, +0.3…+1.2) cm. **D = T_BC inv(T_EC):
+rotation 0.36–0.61°, translation 2.8–4.0 cm.** Predicted effect of D if B = E (forward −2.1…−3.0 cm,
+rotation about y −0.10…+0.25°) does not match the measured offsets (+0.4…+2.4 cm, +0.29…+0.46°).
+B = E with the current Sim(3): everything worse (RGB too). B = E with the Sim(3) refitted for
+T_BC = T_EC: alignment residuals worse (0.82–1.08 cm / 0.74–1.18° vs 0.53–0.64 cm / 0.22–0.45°), RGB
+recall 78 / 82 / 50 / 28 %, event methods worse. B = RGB (T_BC = I): clearly rejected (alignment
+rotation 2.2–2.7°). The event offsets RELATIVE to RGB are the same under every hypothesis (T_EC links
+both cameras), so the GT frame does not explain them. The free hand-eye fit stays; main table unchanged.
+
 ## 2026-12-26 (Elias, evening)
 
 ### One rule for the evaluation time: every event method at the END of its window
