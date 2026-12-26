@@ -8,7 +8,8 @@ existing map with mutual nearest neighbour; no new map is needed.
 
 Per query frame:
 1. Events of the window that ENDS at the query time (past events only; events.window in the
-   config or --window). Image time = query time.
+   config or --window). Image time = end of the window: the last event (count windows), the
+   window boundary (time windows).
 2. Undistort the event coordinates with the event camera calibration (cam1): EI-Nexus was trained
    on rectified events. Undistorted coordinates keep the camera matrix K, so features keep their
    scale; events that fall outside the image after undistortion are dropped.
@@ -215,8 +216,11 @@ def main():
             g.create_dataset("scores", data=scores)
             g.create_dataset("image_size", data=np.array([und.W, und.H]))
             cv2.imwrite(str(img_dir / frame), draw(ev, kp, und.W, und.H))
-            dur = (window["value"] if window["mode"] == "time" else (t_q - ev[0, 0]) / 1e3)
-            rows.append((frame, t_s, dur, len(ev)))
+            # window end = image time: the last event for count windows (as for every event method;
+            # differs from t_q only in a gap of the event stream), the boundary t_q for time windows
+            t_end = t_q if window["mode"] == "time" else ev[-1, 0]
+            dur = (window["value"] if window["mode"] == "time" else (t_end - ev[0, 0]) / 1e3)
+            rows.append((frame, t_end / 1e6, dur, len(ev)))
             n_kp.append(len(kp))
     ef.close()
 

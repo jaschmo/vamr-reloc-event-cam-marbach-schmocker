@@ -7,18 +7,21 @@ Representations (one grayscale uint8 image per query, from the event camera, dis
 the sensor, so the cam1 intrinsics with distortion apply as for E2VID):
   event_frame    signed polarity count per pixel over the window (gray = no events,
                  bright = positive, dark = negative), scaled at the 99th percentile of |count|.
-                 Image time = end of the window, as for every event method (one rule; until
-                 26.12. it was the mean event time, kept as a sensitivity check in
-                 results/time_convention.json).
+                 Image time = end of the window (see make_image), as for every event method
+                 (one rule; until 26.12. it was the mean event time, kept as a sensitivity check
+                 in results/time_convention.json).
   time_surface   per pixel the polarity of its LAST event times exp(-(t_end - t_last) / tau),
                  tau = half the window duration (so the oldest events fade to exp(-2) = 0.14).
-                 Image time = end of the window.
+                 Image time = end of the window (see make_image).
   highpass       high-pass filtered log intensity from events only (Scheerlinck et al., ACCV 2018,
                  with no frames): L = sum over events of p * exp(-(t_end - t_i) / tau), with the
                  time constant tau = window duration and events from the last 5 tau. Unlike the
                  event frame, an edge that has passed a pixel leaves its intensity step there.
-                 Scaled between the 1st and 99th percentile. Image time = end of the window.
+                 Scaled between the 1st and 99th percentile. Image time = end of the window
+                 (see make_image).
                  (The contrast threshold only scales L and cancels in the scaling.)
+  highpass_ct    the same high-pass filter with the constant tau = 1/(2 pi) s ~ 159 ms of Scheerlinck
+                 et al. (events of the last 5 tau ~ 0.8 s); only with --kind highpass_ct.
 
 Window (events.window in the config, or --window), always ENDING at the query frame time, so no
 image lags behind its query by up to a window as with E2VID:
@@ -47,6 +50,10 @@ from reconstruct_e2vid import make_preview
 
 KINDS = ("event_frame", "time_surface", "highpass")
 HIGHPASS_SPAN = 5          # high-pass: use events from the last 5 time constants (exp(-5) < 1 %)
+# highpass_ct: the same filter with the CONSTANT time constant of Scheerlinck et al. (cut-off
+# alpha = 1 rad/s, tau = 1 / (2 pi) s ~ 159 ms) instead of tau = window duration. Not part of --kind all.
+HIGHPASS_CT_TAU_MS = 1000 / (2 * np.pi)
+EXTRA_KINDS = ("highpass_ct",)
 
 
 def signed_to_uint8(v, scale):
@@ -88,27 +95,39 @@ def highpass(ev, width, height, t_end, tau):
 
 
 def make_image(kind, ef, t_q, window, width, height):
-    """Image for the query at t_q [us]: (uint8 image, image time [us], duration [ms], num events)."""
+    """Image for the query at t_q [us]: (uint8 image, image time [us], duration [ms], num events).
+
+    Window end t_end (= image time, and the reference time of the time surface / high-pass decay):
+    count windows: the time of the LAST event of the window, as for E2VID (in a normal stream within
+    microseconds of t_q; in a gap of the event stream, e.g. 01 frame 1755, up to 122 ms before it);
+    time windows: the window boundary t_q.
+    """
     ev = ef.window_before(t_q, window, width, height)
     if len(ev) == 0:
         return None
-    dur = (window["value"] * 1e3 if window["mode"] == "time" else t_q - ev[0, 0])   # [us]
+    t_end = t_q if window["mode"] == "time" else ev[-1, 0]
+    dur = (window["value"] * 1e3 if window["mode"] == "time" else t_end - ev[0, 0])   # [us]
     if kind == "event_frame":
         img, _ = event_frame(ev, width, height)    # returns the mean event time: not used
-        t_img = t_q                                # image time = window end, as for all methods
+        t_img = t_end
     elif kind == "time_surface":
-        img, t_img = time_surface(ev, width, height, t_q, max(dur, 1.0) / 2)
+        img, t_img = time_surface(ev, width, height, t_end, max(dur, 1.0) / 2)
+    elif kind == "highpass_ct":                     # constant tau (Scheerlinck et al.), events of 5 tau
+        tau = HIGHPASS_CT_TAU_MS * 1e3
+        ev = ef.window_before(t_end, dict(mode="time", value=HIGHPASS_SPAN * tau / 1e3), width, height)
+        img, t_img = highpass(ev, width, height, t_end, tau)
+        dur = HIGHPASS_SPAN * tau
     else:
         tau = max(dur, 1.0)
-        ev = ef.window_before(t_q, dict(mode="time", value=HIGHPASS_SPAN * tau / 1e3), width, height)
-        img, t_img = highpass(ev, width, height, t_q, tau)
+        ev = ef.window_before(t_end, dict(mode="time", value=HIGHPASS_SPAN * tau / 1e3), width, height)
+        img, t_img = highpass(ev, width, height, t_end, tau)
     return img, t_img, dur / 1e3, len(ev)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True, help="per-sequence config, e.g. configs/01_peanuts_light.yaml")
-    ap.add_argument("--kind", required=True, choices=KINDS + ("all",))
+    ap.add_argument("--kind", required=True, choices=KINDS + EXTRA_KINDS + ("all",))
     ap.add_argument("--window", help="override events.window: count:<events per pixel> or time:<ms>")
     ap.add_argument("--preview", action="store_true", help="save preview.png (images next to RGB frames)")
     args = ap.parse_args()
