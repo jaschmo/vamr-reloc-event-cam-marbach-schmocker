@@ -2,6 +2,37 @@
 
 Newest entry first. Short and factual; details are in the scripts' docstrings and in `results/`.
 
+## 2026-12-26 (Elias, final runtime benchmark)
+
+01, 50 queries (+3 warm-up), 3 runs with 5 min pauses, RTX 3050 Ti Laptop; `results/runtime_benchmark.json`.
+Median of the run medians [ms], spread (max - min) between runs in brackets; total without file reading.
+
+| method | file read | repr. | features | retrieval | matching | PnP | total |
+|---|---|---|---|---|---|---|---|
+| RGB frames | 19.6 (60.3) | – | 19.7 | 70.2 | 235.7 (23.8) | 9.1 | 335.1 (21.0) |
+| E2VID (without reconstruction) | – | – | 19.5 | 70.4 | 240.2 (8.2) | 9.2 | 340.2 (8.8) |
+| event frame | 20.1 (21.3) | 3.3 | 19.6 | 70.0 | 236.5 (22.0) | 10.1 | 335.9 (24.3) |
+| time surface | 18.2 | 9.3 | 19.9 | 70.4 | 249.4 (29.8) | 10.3 | 358.5 (30.1) |
+| high-pass | 49.7 (28.2) | 12.5 | 20.1 | 70.0 | 270.5 (22.8) | 11.0 | 382.6 (24.9) |
+| EI-Nexus n0.35 (E2VID pairs) | 20.8 | 27.6 | 102.3 | – | 13.7 | 17.8 | 168.3 (2.2) |
+| EI-Nexus n1.4 (E2VID pairs) | 38.4 | 99.7 (10.7) | 105.5 | – | 14.3 | 15.1 | 238.9 (12.1) |
+| EI-Nexus, event-frame retrieval (end to end) | 21.3 | 32.7 | 103.5 | 70.3 | 13.2 | 26.3 | 254.1 (3.6) |
+
+- E2VID incl. reconstruction (network): 999.8 ms; EI-Nexus incl. E2VID + its retrieval: 898.4 (n0.35),
+  970.1 ms (n1.4).
+- **E2VID: 54.7 ms per window (median; mean 55.3), 89.5 windows per second of stream -> 4.95x slower
+  than real time** (network only, = total network time / stream time, i.e. the mean; 5.7x with
+  reading the events). 11.9 windows per query interval -> 660 ms per query. (The 114 windows/s
+  mentioned in chat came from the 20-window test run and is wrong.)
+- EI-Nexus n1.4 costs +71 ms over n0.35, almost all in the voxel grid (28 -> 100 ms).
+- Run 1 read files slower (frames 80 vs 20 ms): most likely the cold disk cache.
+- GPU: software power cap active in 61-70 % of the samples in every run, power limit 24.6-45.9 W, draw
+  median 37-39 W, 69-70 C (max 74), thermal 2 % of samples in run 1 only, no HW slowdown. The numbers
+  are from a power-limited laptop GPU.
+- Script: two EI-Nexus variants, `--runs/--pause` with spread, `file_read` outside the total,
+  temperature and clock event reasons logged, `--out-dir`; time surface / high-pass decay relative to
+  the window end as in make_event_images.py.
+
 ## 2026-12-26 (Elias, repository cleanup for hand-in)
 
 - **Scripts sorted** (git mv, no method code changed): main pipeline stays in `scripts/`, analyses
