@@ -7,7 +7,9 @@ Representations (one grayscale uint8 image per query, from the event camera, dis
 the sensor, so the cam1 intrinsics with distortion apply as for E2VID):
   event_frame    signed polarity count per pixel over the window (gray = no events,
                  bright = positive, dark = negative), scaled at the 99th percentile of |count|.
-                 Image time = mean timestamp of its events (where the blurred edges are on average).
+                 Image time = end of the window, as for every event method (one rule; until
+                 26.12. it was the mean event time, kept as a sensitivity check in
+                 results/time_convention.json).
   time_surface   per pixel the polarity of its LAST event times exp(-(t_end - t_last) / tau),
                  tau = half the window duration (so the oldest events fade to exp(-2) = 0.14).
                  Image time = end of the window.
@@ -92,7 +94,8 @@ def make_image(kind, ef, t_q, window, width, height):
         return None
     dur = (window["value"] * 1e3 if window["mode"] == "time" else t_q - ev[0, 0])   # [us]
     if kind == "event_frame":
-        img, t_img = event_frame(ev, width, height)
+        img, _ = event_frame(ev, width, height)    # returns the mean event time: not used
+        t_img = t_q                                # image time = window end, as for all methods
     elif kind == "time_surface":
         img, t_img = time_surface(ev, width, height, t_q, max(dur, 1.0) / 2)
     else:
