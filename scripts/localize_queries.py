@@ -6,6 +6,8 @@ make_event_images.py for event_frame / time_surface / highpass):
     python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query frames
     python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query e2vid
     python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query e2vid --window time:10
+    python scripts/localize_queries.py --config configs/01_peanuts_light.yaml --query event_frame \
+        --matcher NN-mutual --pairs-from e2vid_n0.35      # matcher comparison, same pairs
 The event window (events.window in the config, or --window) only selects WHICH images are
 localized: they must have been made with the same window.
 
@@ -13,7 +15,9 @@ Everything that differs between query types lives in query_spec() (image folder 
 intrinsics, ground-truth pose). Retrieval, matching, PnP, alignment and evaluation are the
 same code for every type.
 
-Outputs (in output_dir, <name> = frames, or <kind>_<window tag> such as e2vid_n0.35):
+Outputs (in output_dir, <name> = frames, or <kind>_<window tag> such as e2vid_n0.35, plus the suffix
+_m-<matcher> / _p-<pairs> when --matcher / --pairs-from change the type's defaults, and _k<K> with
+--max-query-keypoints K):
     pairs-query-<name>.txt, query matches, results_<name>.txt (hloc poses)
     queries_<name>.csv                 per-query times, errors and inliers
     errors_<name>.png                  error over time + cumulative error curves
@@ -62,6 +66,31 @@ class QuerySpec:
                                    # instead of global features: then only the matching differs
     matcher: str = None            # hloc matcher conf (match_features.confs) instead of the config's
     local_feat: str = None         # label for results.csv instead of the config's local features
+    out_name: str = None           # name of the output files (pairs, results, CSV, plot); = name
+                                   # unless --matcher / --pairs-from change the type's defaults
+
+
+MATCHER_TAGS = {"NN-mutual": "nn", "superpoint+lightglue": "lg"}
+
+
+def apply_overrides(spec, cfg, matcher=None, pairs_from=None):
+    """--matcher / --pairs-from: same features, other matcher or other retrieval pairs.
+
+    Only the OUTPUT files get a suffix (e.g. queries_event_frame_n0.35_m-nn_p-e2vid_n0.35.csv); the
+    image and feature names stay the same, so the features are shared and the default run's files
+    are not overwritten. Without the options nothing changes.
+    """
+    suffix = ""
+    default_matcher = spec.matcher or cfg["features"]["matcher"]
+    if matcher and matcher != default_matcher:
+        spec.matcher = matcher
+        suffix += f"_m-{MATCHER_TAGS.get(matcher, matcher)}"
+    if pairs_from and pairs_from != spec.pairs_from:
+        # may be the type's own name: then its stored pairs file of the default run is reused as is
+        spec.pairs_from = pairs_from
+        suffix += f"_p-{pairs_from}"
+    spec.out_name = spec.name + suffix
+    return spec
 
 
 def read_image_timestamps(path):
@@ -136,6 +165,39 @@ def check_given_features(feats_path, names):
                            f"(e.g. {missing[0]}): run the script that writes them first")
 
 
+def subset_keypoints(feats_path, spec, k):
+    """Control for the number of keypoints: the top k query keypoints by detection score.
+
+    Written as COPIES under alias names <name>_k<k>/images/<frame> in the same feature file, so
+    the original features (and every run that used them) stay untouched. Returns the alias names.
+    """
+    import h5py
+    alias = []
+    with h5py.File(feats_path, "a") as f:
+        for n, frame in zip(spec.names, spec.frame_names):
+            g = f[n]
+            kp, desc, sc = g["keypoints"][()], g["descriptors"][()], g["scores"][()]
+            keep = np.sort(np.argsort(-sc)[:k])               # top k by score, original order kept
+            a = f"{spec.name}_k{k}/images/{frame}"
+            if a in f:
+                del f[a]
+            h = f.create_group(a)
+            h.create_dataset("keypoints", data=kp[keep])
+            h.create_dataset("descriptors", data=desc[:, keep])  # hloc: D x N
+            h.create_dataset("scores", data=sc[keep])
+            h.create_dataset("image_size", data=g["image_size"][()])
+            alias.append(a)
+    return alias
+
+
+def has_features(feats_path, names):
+    import h5py
+    if not feats_path.exists():
+        return False
+    with h5py.File(feats_path, "r") as f:
+        return all(n in f for n in names)
+
+
 def reuse_pairs(src, dst, spec):
     """Retrieval pairs of another query type, for the same query frames.
 
@@ -186,6 +248,13 @@ def main():
     ap.add_argument("--query", default="frames", choices=QUERY_KINDS, help="query image type")
     ap.add_argument("--window", help="event queries: override events.window, count:<events per "
                                      "pixel> or time:<ms>")
+    ap.add_argument("--matcher", choices=sorted(MATCHER_TAGS),
+                    help="other matcher than the type's default (output files get a suffix)")
+    ap.add_argument("--pairs-from", help="reuse the retrieval pairs of this query name, e.g. "
+                                         "e2vid_n0.35 (output files get a suffix)")
+    ap.add_argument("--max-query-keypoints", type=int,
+                    help="control: use only the top K query keypoints by score (copies of the "
+                         "existing features; needs --pairs-from; output files get _k<K>)")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
@@ -201,11 +270,12 @@ def main():
 
     spec = query_spec(args.query, cfg, (out / "query_list.txt").read_text().split(), t_frame,
                       T_body_rgb, event_window(cfg, args.window))
+    apply_overrides(spec, cfg, args.matcher, args.pairs_from)
     valid = gt.valid(spec.t_image)
     for field in ("names", "frame_names"):
         setattr(spec, field, [n for n, v in zip(getattr(spec, field), valid) if v])
     spec.t_image, spec.t_query = spec.t_image[valid], spec.t_query[valid]
-    print(f"[queries] {len(spec.names)} {spec.name} queries with valid GT "
+    print(f"[queries] {len(spec.names)} {spec.out_name} queries with valid GT "
           f"(camera {spec.camera['width']}x{spec.camera['height']}, images in {spec.image_root})")
     map_names = set((out / "map_list.txt").read_text().split())
     if spec.kind != "frames" and map_names & set(spec.names):
@@ -219,13 +289,27 @@ def main():
     local_conf = extract_features.confs[fc["local"]]
     matcher_conf = match_features.confs[spec.matcher or fc["matcher"]]
     local_feats = out / (local_conf["output"] + ".h5")
+    if args.max_query_keypoints:
+        if not spec.pairs_from:
+            raise ValueError("--max-query-keypoints needs --pairs-from (the subset has no images)")
+        if not has_features(local_feats, spec.names):
+            raise RuntimeError(f"features of {spec.name} missing: localize {spec.name} first")
+        k = args.max_query_keypoints
+        spec.names = subset_keypoints(local_feats, spec, k)
+        spec.features_given = True
+        spec.out_name += f"_k{k}"
+        spec.local_feat = f"{spec.local_feat or fc['local']}_top{k}"
+        print(f"[features] top {k} query keypoints by score -> {spec.out_name}")
     if spec.features_given:
         check_given_features(local_feats, spec.names)
+    elif spec.out_name != spec.name and has_features(local_feats, spec.names):
+        # a --matcher / --pairs-from variant uses exactly the features of the default run
+        print(f"[features] reusing the existing features of {spec.name} (variant {spec.out_name})")
     else:
         local_feats = extract_features.main(local_conf, spec.image_root, out,
                                             image_list=spec.names, overwrite=True)
 
-    pairs_q = out / f"pairs-query-{spec.name}.txt"
+    pairs_q = out / f"pairs-query-{spec.out_name}.txt"
     if spec.pairs_from:
         reuse_pairs(out / f"pairs-query-{spec.pairs_from}.txt", pairs_q, spec)
     else:
@@ -238,9 +322,9 @@ def main():
                                     overwrite=True)
 
     # ---- PnP + RANSAC against the 3D map ----------------------------------------------
-    queries_file = out / f"queries_{spec.name}_with_intrinsics.txt"
+    queries_file = out / f"queries_{spec.out_name}_with_intrinsics.txt"
     write_queries_with_intrinsics(queries_file, spec.names, spec.camera)
-    results = out / f"results_{spec.name}.txt"
+    results = out / f"results_{spec.out_name}.txt"
     localize_sfm.main(sfm_dir, queries_file, pairs_q, local_feats, matches_q, results,
                       ransac_thresh=lc["ransac_thresh_px"])
 
@@ -270,14 +354,14 @@ def main():
     t_err[success], r_err[success] = pose_errors(T_est[success], T_gt[success])
 
     summary = summarize(t_err, r_err, cfg["evaluation"]["thresholds"])
-    print(f"[result] {spec.name}: localized {summary['num_localized']}/{summary['num_queries']}, "
+    print(f"[result] {spec.out_name}: localized {summary['num_localized']}/{summary['num_queries']}, "
           f"median error {summary['median_t_cm']:.2f} cm / {summary['median_r_deg']:.2f} deg")
     for k, v in summary.items():
         if k.startswith("recall"):
             print(f"[result] {k}: {v:.1f} %")
 
     lag_ms = (spec.t_query - spec.t_image) * 1e3
-    with open(out / f"queries_{spec.name}.csv", "w", newline="") as f:
+    with open(out / f"queries_{spec.out_name}.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["name", "frame", "query_time_s", "image_time_s", "query_minus_image_ms",
                     "success", "num_inliers", "t_err_cm", "r_err_deg"])
@@ -309,10 +393,10 @@ def main():
         ax[2].plot(e, np.arange(1, len(e) + 1) / len(err) * 100, label=lab)
     ax[2].set_xscale("log"); ax[2].set_xlabel("error"); ax[2].set_ylabel("% of queries below")
     ax[2].legend(); ax[2].grid(alpha=.3)
-    fig.suptitle(f"{spec.experiment} {cfg['sequence']}: {spec.name} queries")
+    fig.suptitle(f"{spec.experiment} {cfg['sequence']}: {spec.out_name} queries")
     fig.tight_layout()
-    fig.savefig(out / f"errors_{spec.name}.png", dpi=120)
-    print(f"[done] per-query errors in {out / f'queries_{spec.name}.csv'}, summary written to "
+    fig.savefig(out / f"errors_{spec.out_name}.png", dpi=120)
+    print(f"[done] per-query errors in {out / f'queries_{spec.out_name}.csv'}, summary written to "
           f"{cfg['evaluation']['results_csv']}")
 
 
