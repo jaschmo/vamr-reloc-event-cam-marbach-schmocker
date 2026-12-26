@@ -43,3 +43,9 @@ jan,WP2_event_frame,00_peanuts_dark,event_frame,n0.35,netvlad,superpoint_aachen,
 jan,WP2_time_surface,00_peanuts_dark,time_surface,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,97,97,1.1147113981165577,0.5891766918710465,75.25773195876289,88.65979381443299,91.75257731958763
 jan,WP2_highpass,00_peanuts_dark,highpass,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,97,97,0.8198955570916877,0.5078927180971373,94.84536082474226,100.0,100.0
 jan,WP3_einexus,00_peanuts_dark,einexus_mnn,n0.35,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,97,97,0.9736211696222458,0.5755944080865838,81.44329896907216,96.90721649484536,98.96907216494846
+elias,WP3_einexus,01_peanuts_light,einexus_mnn,n0.35,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,180,180,1.0516427455847184,0.5232292477230878,83.88888888888889,93.33333333333333,94.44444444444444
+elias,WP3_einexus,00_peanuts_dark,einexus_mnn,n0.35,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,97,97,1.0120266790681003,0.6107742849325053,79.38144329896907,96.90721649484536,97.9381443298969
+elias,WP3_einexus,00_peanuts_dark,einexus_mnn,n0.7,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,97,97,1.0191963696378865,0.5428856746971045,91.75257731958763,98.96907216494846,98.96907216494846
+elias,WP3_einexus,00_peanuts_dark,einexus_mnn,n1.4,pairs:e2vid_n0.35,einexus_sp_mvsec,NN-mutual,10,97,97,0.8791892547352727,0.5348291244395855,95.87628865979381,100.0,100.0
+elias,WP2_event_frame,00_peanuts_dark,event_frame,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,97,97,0.8355281804644484,0.518244573405458,93.81443298969072,100.0,100.0
+elias,WP2_event_frame,01_peanuts_light,event_frame,n0.35,netvlad,superpoint_aachen,superpoint+lightglue,10,180,180,1.4189731276359672,0.5135278685362247,70.0,90.55555555555556,92.77777777777779

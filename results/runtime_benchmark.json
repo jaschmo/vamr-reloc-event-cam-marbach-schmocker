@@ -1,0 +1,575 @@
+{
+  "machine": {
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11370H @ 3.30GHz",
+    "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+    "torch": "2.16.0+cu132",
+    "torch_threads": 4,
+    "python": "3.11.18",
+    "on_ac": null,
+    "power_limit_W_min": 32.22,
+    "power_limit_W_max": 45.88,
+    "pstates_seen": [
+      "P0",
+      "P3"
+    ],
+    "power_samples": 835,
+    "wall_seconds": 169.17655849456787
+  },
+  "sequence": "01_peanuts_light",
+  "n_queries": 50,
+  "warmup": 3,
+  "window": "n0.35",
+  "methods": {
+    "frames": {
+      "stages": {
+        "input": {
+          "median_ms": 81.5117675001602,
+          "mean_ms": 79.47195865999674,
+          "device": "cpu"
+        },
+        "local_features": {
+          "median_ms": 19.455701999959274,
+          "mean_ms": 19.68886075997034,
+          "device": "cuda"
+        },
+        "global_retrieval": {
+          "median_ms": 69.6606100000281,
+          "mean_ms": 69.86644779999551,
+          "device": "cuda"
+        },
+        "matching": {
+          "median_ms": 224.93524900005468,
+          "mean_ms": 240.9669709800255,
+          "device": "cuda"
+        },
+        "pnp": {
+          "median_ms": 8.362844499970379,
+          "mean_ms": 9.38092037999013,
+          "device": "cpu"
+        }
+      },
+      "total_median_ms": 402.0720744999835,
+      "total_mean_ms": 419.37515857997823,
+      "pnp_success": "53/53",
+      "gpu": {
+        "power_limit_W": [
+          33.5,
+          35.59,
+          36.0,
+          36.05,
+          36.19,
+          36.72,
+          36.91,
+          37.01,
+          37.39,
+          38.39,
+          38.52,
+          39.31,
+          40.29,
+          40.33,
+          40.85,
+          40.91,
+          41.73,
+          43.63,
+          43.68,
+          43.75,
+          44.16,
+          44.31,
+          44.66,
+          44.76,
+          44.85,
+          44.89,
+          44.96,
+          45.08,
+          45.09,
+          45.2,
+          45.41,
+          45.55,
+          45.61,
+          45.85,
+          45.88
+        ],
+        "power_draw_median_W": 33.24,
+        "power_draw_max_W": 50.68,
+        "pstates": [
+          "P0",
+          "P3"
+        ],
+        "sm_clock_median_MHz": 1755.0
+      }
+    },
+    "e2vid": {
+      "stages": {
+        "local_features": {
+          "median_ms": 19.607478499665376,
+          "mean_ms": 19.762021879932945,
+          "device": "cuda"
+        },
+        "global_retrieval": {
+          "median_ms": 69.89438000027803,
+          "mean_ms": 69.93579158001921,
+          "device": "cuda"
+        },
+        "matching": {
+          "median_ms": 225.94840000010663,
+          "mean_ms": 241.02941074004775,
+          "device": "cuda"
+        },
+        "pnp": {
+          "median_ms": 9.243361500239189,
+          "mean_ms": 9.298815100000866,
+          "device": "cpu"
+        }
+      },
+      "total_median_ms": 324.5287025001744,
+      "total_mean_ms": 340.0260393000008,
+      "pnp_success": "53/53",
+      "gpu": {
+        "power_limit_W": [
+          41.45,
+          42.18,
+          42.42,
+          42.43,
+          42.59,
+          42.8,
+          43.03,
+          43.13,
+          43.49,
+          43.51,
+          43.52,
+          43.64,
+          43.77,
+          43.78,
+          44.11,
+          44.24,
+          44.3,
+          44.37,
+          44.54,
+          44.58,
+          44.69,
+          44.86,
+          44.87,
+          44.96,
+          44.97,
+          45.01,
+          45.2,
+          45.22,
+          45.32,
+          45.34,
+          45.38,
+          45.65,
+          45.73,
+          45.88
+        ],
+        "power_draw_median_W": 40.79,
+        "power_draw_max_W": 54.49,
+        "pstates": [
+          "P0"
+        ],
+        "sm_clock_median_MHz": 1747.0
+      },
+      "e2vid_stage": {
+        "windows": 600,
+        "stream_seconds": 6.706641,
+        "windows_per_stream_second": 89.46356305637948,
+        "ms_per_window_network": 54.796735500076466,
+        "ms_per_window_network_mean": 55.215354310009836,
+        "ms_per_window_read": 12.171490098343535,
+        "real_time_factor": 6.028667203897156,
+        "real_time_factor_network_only": 4.939762331993899,
+        "query_interval_s": 0.13337016105651855,
+        "windows_per_query_interval": 11.931769813519335,
+        "ms_per_query_interval": 804.0443159399149,
+        "gpu": {
+          "power_limit_W": [
+            40.58,
+            40.92,
+            41.12,
+            41.15,
+            41.16,
+            41.19,
+            41.24,
+            41.3,
+            41.63,
+            41.78,
+            41.91,
+            42.19,
+            42.2,
+            42.21,
+            42.28,
+            42.36,
+            42.45,
+            42.48,
+            42.5,
+            42.56,
+            42.59,
+            42.82,
+            42.92,
+            43.13,
+            43.2,
+            43.22,
+            43.26,
+            43.33,
+            43.36,
+            43.4,
+            43.51,
+            43.52,
+            43.53,
+            43.54,
+            43.55,
+            43.6,
+            43.73,
+            43.78,
+            43.95,
+            44.27,
+            44.3,
+            44.33,
+            44.34,
+            44.38,
+            44.39,
+            44.4,
+            44.44,
+            44.49,
+            44.52,
+            44.53,
+            44.55,
+            44.59,
+            44.65,
+            44.67,
+            44.71,
+            44.73,
+            44.8,
+            44.81,
+            44.85,
+            44.93,
+            45.17,
+            45.22,
+            45.29,
+            45.33,
+            45.34,
+            45.38,
+            45.41,
+            45.59,
+            45.6,
+            45.65,
+            45.67,
+            45.78,
+            45.8,
+            45.88
+          ],
+          "power_draw_median_W": 44.21,
+          "power_draw_max_W": 54.57,
+          "pstates": [
+            "P0"
+          ],
+          "sm_clock_median_MHz": 1612.0
+        }
+      },
+      "total_median_ms_incl_reconstruction": 1128.5730184400893
+    },
+    "event_frame": {
+      "stages": {
+        "input": {
+          "median_ms": 19.562758000120084,
+          "mean_ms": 19.436539399985122,
+          "device": "cpu"
+        },
+        "representation": {
+          "median_ms": 3.336957500096105,
+          "mean_ms": 3.3641560400155868,
+          "device": "cpu"
+        },
+        "local_features": {
+          "median_ms": 19.564073499850565,
+          "mean_ms": 19.8859794999953,
+          "device": "cuda"
+        },
+        "global_retrieval": {
+          "median_ms": 70.19362250002814,
+          "mean_ms": 70.3142760999981,
+          "device": "cuda"
+        },
+        "matching": {
+          "median_ms": 227.54175350019068,
+          "mean_ms": 240.4713553000056,
+          "device": "cuda"
+        },
+        "pnp": {
+          "median_ms": 10.099172000082035,
+          "mean_ms": 10.007440480003424,
+          "device": "cpu"
+        }
+      },
+      "total_median_ms": 350.240705500255,
+      "total_mean_ms": 363.47974682000313,
+      "pnp_success": "53/53",
+      "gpu": {
+        "power_limit_W": [
+          42.21,
+          42.68,
+          42.71,
+          42.74,
+          43.3,
+          43.42,
+          43.7,
+          43.96,
+          44.05,
+          44.35,
+          44.38,
+          44.57,
+          44.73,
+          44.82,
+          44.89,
+          44.93,
+          44.98,
+          45.15,
+          45.16,
+          45.22,
+          45.24,
+          45.26,
+          45.4,
+          45.41,
+          45.45,
+          45.51,
+          45.6,
+          45.69,
+          45.71,
+          45.72,
+          45.76,
+          45.83,
+          45.88
+        ],
+        "power_draw_median_W": 41.12,
+        "power_draw_max_W": 58.94,
+        "pstates": [
+          "P0"
+        ],
+        "sm_clock_median_MHz": 1657.0
+      }
+    },
+    "time_surface": {
+      "stages": {
+        "input": {
+          "median_ms": 18.195193999872572,
+          "mean_ms": 18.124070959984238,
+          "device": "cpu"
+        },
+        "representation": {
+          "median_ms": 9.294167500002004,
+          "mean_ms": 8.866676540001208,
+          "device": "cpu"
+        },
+        "local_features": {
+          "median_ms": 19.78989300005196,
+          "mean_ms": 20.11476655999104,
+          "device": "cuda"
+        },
+        "global_retrieval": {
+          "median_ms": 70.24303349999172,
+          "mean_ms": 70.3051439400133,
+          "device": "cuda"
+        },
+        "matching": {
+          "median_ms": 257.40867250010524,
+          "mean_ms": 254.97983370001748,
+          "device": "cuda"
+        },
+        "pnp": {
+          "median_ms": 10.016856499760252,
+          "mean_ms": 8.939458400009244,
+          "device": "cpu"
+        }
+      },
+      "total_median_ms": 382.78628549983296,
+      "total_mean_ms": 381.3299501000165,
+      "pnp_success": "53/53",
+      "gpu": {
+        "power_limit_W": [
+          41.03,
+          41.96,
+          42.07,
+          42.77,
+          42.92,
+          42.97,
+          43.1,
+          43.18,
+          43.23,
+          43.25,
+          43.43,
+          43.61,
+          43.62,
+          43.81,
+          43.83,
+          43.94,
+          44.05,
+          44.28,
+          44.43,
+          44.55,
+          44.65,
+          44.73,
+          44.74,
+          44.94,
+          44.95,
+          45.15,
+          45.3,
+          45.39,
+          45.47,
+          45.52,
+          45.62,
+          45.65,
+          45.76,
+          45.78,
+          45.88
+        ],
+        "power_draw_median_W": 39.705,
+        "power_draw_max_W": 56.2,
+        "pstates": [
+          "P0"
+        ],
+        "sm_clock_median_MHz": 1657.0
+      }
+    },
+    "highpass": {
+      "stages": {
+        "input": {
+          "median_ms": 81.8670304997795,
+          "mean_ms": 121.34367371998451,
+          "device": "cpu"
+        },
+        "representation": {
+          "median_ms": 12.371895499882157,
+          "mean_ms": 21.669538400064994,
+          "device": "cpu"
+        },
+        "local_features": {
+          "median_ms": 20.057525000083842,
+          "mean_ms": 21.038500939957885,
+          "device": "cuda"
+        },
+        "global_retrieval": {
+          "median_ms": 70.1881699999376,
+          "mean_ms": 72.14390535999883,
+          "device": "cuda"
+        },
+        "matching": {
+          "median_ms": 266.8741794998368,
+          "mean_ms": 270.9096358399802,
+          "device": "cuda"
+        },
+        "pnp": {
+          "median_ms": 11.515680000002249,
+          "mean_ms": 11.63942738001424,
+          "device": "cpu"
+        }
+      },
+      "total_median_ms": 477.64693100066324,
+      "total_mean_ms": 518.7446816400006,
+      "pnp_success": "53/53",
+      "gpu": {
+        "power_limit_W": [
+          42.98,
+          43.58,
+          43.86,
+          44.47,
+          44.51,
+          44.58,
+          44.73,
+          45.01,
+          45.1,
+          45.18,
+          45.34,
+          45.44,
+          45.46,
+          45.5,
+          45.52,
+          45.58,
+          45.59,
+          45.63,
+          45.73,
+          45.85,
+          45.86,
+          45.87,
+          45.88
+        ],
+        "power_draw_median_W": 37.975,
+        "power_draw_max_W": 56.29,
+        "pstates": [
+          "P0",
+          "P3"
+        ],
+        "sm_clock_median_MHz": 1650.0
+      }
+    },
+    "einexus_mnn": {
+      "stages": {
+        "input": {
+          "median_ms": 20.542524499887804,
+          "mean_ms": 20.929018879996875,
+          "device": "cpu"
+        },
+        "representation": {
+          "median_ms": 33.44107349994374,
+          "mean_ms": 32.23008390001269,
+          "device": "cpu"
+        },
+        "local_features": {
+          "median_ms": 104.21153650008819,
+          "mean_ms": 104.69136246000744,
+          "device": "cuda"
+        },
+        "matching": {
+          "median_ms": 14.653669999688645,
+          "mean_ms": 15.545855979980843,
+          "device": "cuda"
+        },
+        "pnp": {
+          "median_ms": 18.645787999957975,
+          "mean_ms": 28.544874220024212,
+          "device": "cpu"
+        }
+      },
+      "total_median_ms": 191.763577500069,
+      "total_mean_ms": 201.94119544002206,
+      "pnp_success": "53/53",
+      "gpu": {
+        "power_limit_W": [
+          38.52,
+          39.17,
+          39.86,
+          40.28,
+          40.49,
+          40.83,
+          40.84,
+          41.32,
+          41.51,
+          41.63,
+          42.14,
+          42.15,
+          42.17,
+          42.94,
+          43.14,
+          43.36,
+          43.41,
+          43.43,
+          43.48,
+          44.31,
+          44.41,
+          44.51,
+          44.59,
+          44.71,
+          45.0,
+          45.39,
+          45.49,
+          45.88
+        ],
+        "power_draw_median_W": 31.935000000000002,
+        "power_draw_max_W": 48.11,
+        "pstates": [
+          "P0"
+        ],
+        "sm_clock_median_MHz": 1747.0
+      },
+      "total_median_ms_incl_e2vid_retrieval": 1065.702273440262
+    }
+  }
+}

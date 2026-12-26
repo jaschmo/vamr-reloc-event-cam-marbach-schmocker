@@ -1,0 +1,198 @@
+{
+  "query": "e2vid_n0.35",
+  "sequences": {
+    "00_peanuts_dark": {
+      "offset_from_others_rotvec_deg": [
+        0.051368306104981366,
+        0.3240378954555994,
+        0.10889318146630096
+      ],
+      "own_mean_rotvec_deg": [
+        0.07853236523776426,
+        0.33283773993508664,
+        0.07514012130040718
+      ],
+      "remaining_mean_offset_deg": 0.0442107059570242,
+      "frames": {
+        "median_t_cm": 0.4699473313585021,
+        "median_r_deg": 0.3493109134262391,
+        "recall_2cm_1deg": 99.02912621359224
+      },
+      "before": {
+        "median_t_cm": 0.8295248995839851,
+        "median_r_deg": 0.5010296454162145,
+        "recall_2cm_1deg": 97.9381443298969
+      },
+      "loso": {
+        "median_t_cm": 0.8392221412215394,
+        "median_r_deg": 0.3684549651926836,
+        "recall_2cm_1deg": 97.9381443298969
+      },
+      "in_sequence_2fold": {
+        "median_t_cm": 0.8295248995839851,
+        "median_r_deg": 0.3758120498410705,
+        "recall_2cm_1deg": 97.9381443298969
+      },
+      "loso_y_only": {
+        "offset_about_y_deg": 0.3240377928672289,
+        "remaining_mean_offset_deg": 0.10904484306822709,
+        "median_t_cm": 0.839383322516842,
+        "median_r_deg": 0.3777624258792736,
+        "recall_2cm_1deg": 97.9381443298969
+      },
+      "position_error_change_cm": {
+        "median": 0.007379631057430683,
+        "max": 0.010201278617162982
+      },
+      "gt_centre_shift_cm_max": 0.010219259663264488,
+      "n_queries": 97,
+      "n_good": 97
+    },
+    "01_peanuts_light": {
+      "offset_from_others_rotvec_deg": [
+        0.016894786804906584,
+        0.314805317130402,
+        0.12028232080034924
+      ],
+      "own_mean_rotvec_deg": [
+        0.1819529987610601,
+        0.36053529769434606,
+        0.040972561656345774
+      ],
+      "remaining_mean_offset_deg": 0.18874686983096792,
+      "frames": {
+        "median_t_cm": 0.5572721008709886,
+        "median_r_deg": 0.2904418672056891,
+        "recall_2cm_1deg": 89.24731182795699
+      },
+      "before": {
+        "median_t_cm": 1.3493749227197198,
+        "median_r_deg": 0.5094088472704755,
+        "recall_2cm_1deg": 74.44444444444444
+      },
+      "loso": {
+        "median_t_cm": 1.355469610621943,
+        "median_r_deg": 0.332598185718501,
+        "recall_2cm_1deg": 73.33333333333333
+      },
+      "in_sequence_2fold": {
+        "median_t_cm": 1.3493749227197198,
+        "median_r_deg": 0.2841888845221212,
+        "recall_2cm_1deg": 74.44444444444444
+      },
+      "loso_y_only": {
+        "offset_about_y_deg": 0.31480527361414246,
+        "remaining_mean_offset_deg": 0.19203331002540772,
+        "median_t_cm": 1.3556267146327547,
+        "median_r_deg": 0.32275527945407123,
+        "recall_2cm_1deg": 73.33333333333333
+      },
+      "position_error_change_cm": {
+        "median": 0.0038756581834969994,
+        "max": 0.00991200870332702
+      },
+      "gt_centre_shift_cm_max": 0.009915591238049429,
+      "n_queries": 180,
+      "n_good": 166
+    },
+    "08_peanuts_running": {
+      "offset_from_others_rotvec_deg": [
+        0.06349839569043018,
+        0.32791306546488624,
+        0.07972340252250741
+      ],
+      "own_mean_rotvec_deg": [
+        0.042142176870504366,
+        0.3212122216013703,
+        0.16264936092217944
+      ],
+      "remaining_mean_offset_deg": 0.08589343468148304,
+      "frames": {
+        "median_t_cm": 0.608523388018914,
+        "median_r_deg": 0.22033010995052696,
+        "recall_2cm_1deg": 98.59154929577466
+      },
+      "before": {
+        "median_t_cm": 1.8345762177207248,
+        "median_r_deg": 0.4935876845044788,
+        "recall_2cm_1deg": 53.62903225806451
+      },
+      "loso": {
+        "median_t_cm": 1.8399162417216328,
+        "median_r_deg": 0.32054950105098046,
+        "recall_2cm_1deg": 54.43548387096774
+      },
+      "in_sequence_2fold": {
+        "median_t_cm": 1.8345762177207248,
+        "median_r_deg": 0.3130535140563323,
+        "recall_2cm_1deg": 54.43548387096774
+      },
+      "loso_y_only": {
+        "offset_about_y_deg": 0.32791296564513434,
+        "remaining_mean_offset_deg": 0.1681535030659163,
+        "median_t_cm": 1.8401911456891926,
+        "median_r_deg": 0.34851560410255855,
+        "recall_2cm_1deg": 54.233870967741936
+      },
+      "position_error_change_cm": {
+        "median": 0.003898698950184805,
+        "max": 0.010367979398979727
+      },
+      "gt_centre_shift_cm_max": 0.010441134938496853,
+      "n_queries": 496,
+      "n_good": 484
+    },
+    "09_ziggy_flying_pieces": {
+      "offset_from_others_rotvec_deg": [
+        0.10087584767602045,
+        0.33819513718578864,
+        0.0929207020926048
+      ],
+      "own_mean_rotvec_deg": [
+        -0.06999017609049324,
+        0.29036585930597036,
+        0.12305742727092811
+      ],
+      "remaining_mean_offset_deg": 0.17997492709014196,
+      "frames": {
+        "median_t_cm": 0.5355605125901237,
+        "median_r_deg": 0.43998362264219315,
+        "recall_2cm_1deg": 96.37681159420289
+      },
+      "before": {
+        "median_t_cm": 2.407759196274981,
+        "median_r_deg": 0.46683802277129266,
+        "recall_2cm_1deg": 27.40740740740741
+      },
+      "loso": {
+        "median_t_cm": 2.4136487874926607,
+        "median_r_deg": 0.45798283713806376,
+        "recall_2cm_1deg": 28.888888888888886
+      },
+      "in_sequence_2fold": {
+        "median_t_cm": 2.407759196274981,
+        "median_r_deg": 0.3902716323691222,
+        "recall_2cm_1deg": 28.888888888888886
+      },
+      "loso_y_only": {
+        "offset_about_y_deg": 0.33819508641026763,
+        "remaining_mean_offset_deg": 0.14943002352864265,
+        "median_t_cm": 2.4146336932112704,
+        "median_r_deg": 0.4468586469980838,
+        "recall_2cm_1deg": 28.888888888888886
+      },
+      "position_error_change_cm": {
+        "median": 0.00358435381166769,
+        "max": 0.00842711751511925
+      },
+      "gt_centre_shift_cm_max": 0.010902311548338766,
+      "n_queries": 135,
+      "n_good": 135
+    }
+  },
+  "method": "offset = equal-weight mean of the other 3 sequences' mean rotation error (good queries: successful, < 5 cm, < 2 deg; camera frame), applied as a corrected cam1 extrinsic rotation with Kalibr's translation kept",
+  "pairwise_angle_between_sequence_means_deg": {
+    "max": 0.2741110011248636,
+    "median": 0.1422944825761931
+  }
+}
