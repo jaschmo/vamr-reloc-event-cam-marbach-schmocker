@@ -2,6 +2,90 @@
 
 Newest entry first. Short and factual; details are in the scripts' docstrings and in `results/`.
 
+## 2026-12-26 (Elias)
+
+### Setup on Elias's machine
+- `VAMR_RUN=elias` in `~/.bashrc`. Links in all 4 output folders: `e2vid_n0.35 -> e2vid` (Jan's
+  21.12. step 3) plus links for the renamed files (`queries_`, `results_`, `pairs-query-`,
+  `bias_analysis_` with `e2vid_n0.35`), so the new scripts find the 18.12. E2VID outputs. Nothing
+  recomputed.
+- EI-Nexus cloned (README step 5); checkpoint SHA-256 matches the Colab notebook's.
+- New `run=elias` rows in `results.csv`: EI-Nexus 00 (n0.35, n0.7, n1.4) and 01 (n0.35), event
+  frame 00 and 01 (n0.35). All other rows unchanged. Elias's EI-Nexus / event frame numbers agree
+  with Jan's within noise (GPU vs CPU, RANSAC): EI-Nexus 00 79.4 vs 81.4 %, 01 83.9 vs 86.6 %;
+  event frame 00 93.8 vs 95.9 %, 01 70.0 vs 69.3 % at 2 cm / 1°.
+
+### 1. Leave-one-sequence-out rotation correction (E2VID) — `scripts/loso_rotation.py`
+Offset for the held-out sequence = equal-weight mean of the other three sequences' mean rotation
+error (good queries), applied as a corrected cam1 extrinsic rotation (Kalibr translation kept).
+Median rotation error (`results/loso_rotation_e2vid_n0.35.json`):
+
+| held out | offset from other 3 (x, y, z) | frames | before | LOSO | in-sequence 2-fold |
+|---|---|---|---|---|---|
+| 00 | 0.05, 0.32, 0.11° | 0.35° | 0.50° | **0.37°** | 0.38° |
+| 01 | 0.02, 0.32, 0.12° | 0.29° | 0.51° | **0.33°** | 0.28° |
+| 08 | 0.06, 0.33, 0.08° | 0.22° | 0.49° | **0.32°** | 0.31° |
+| 09 | 0.10, 0.34, 0.09° | 0.44° | 0.47° | **0.46°** | 0.39° |
+
+- **The rotation about y (0.29–0.36° in every sequence) transfers to unseen sequences**: on 00 and
+  08 the held-out correction is as good as the one fitted on the sequence itself. On 01 it is only
+  partial (01 has an extra 0.18° about x the others do not have). **09 is inconclusive** (its frames
+  are at 0.44° themselves, so the 0.3° offset hardly moves the median).
+- The x / z parts differ between sequences by up to 0.2°: not a shared calibration error.
+  Transferring only the y part is not better than the full offset.
+- Position changes by ≤ 0.010 cm (GT camera centre moves ≤ 0.011 cm), as expected from the
+  1.84 cm baseline.
+
+### 2. EI-Nexus in the dark (00 vs 01) — `scripts/analyze_dark.py`
+`results/dark_analysis.json`, `results/figures/dark_analysis.png`, `dark_examples.png`. Medians, n0.35:
+
+| | recall 2 cm/1° | PnP inliers | inlier ratio | inlier grid coverage | rotation scatter after mean offset | window |
+|---|---|---|---|---|---|---|
+| E2VID 00 / 01 | 97.9 / 74.4 % | 381 / 467 | 0.88 / 0.90 | 0.67 / 0.71 | 0.38 / 0.27° | 6.5 / 11.0 ms |
+| event frame 00 / 01 | 93.8 / 70.0 % | 360 / 461 | 0.85 / 0.86 | 0.60 / 0.66 | 0.40 / 0.30° | 6.7 / 11.3 ms |
+| EI-Nexus 00 / 01 | 79.4 / 83.9 % | 157 / 443 | 0.24 / 0.45 | 0.38 / 0.65 | 0.47 / 0.29° | 6.7 / 11.3 ms |
+| EI-Nexus 00, n0.7 / n1.4 | 91.8 / 95.9 % | 193 / 234 | 0.29 / 0.35 | 0.44 / 0.44 | 0.43 / 0.37° | 13.3 / 26.1 ms |
+
+- **Longer windows recover EI-Nexus's recall on 00** (79 → 92 → 96 %, the event frame's level).
+- **But the window alone does not explain the weaker matches**: at n0.7 the 00 window (13.3 ms) is
+  already longer than 01's (11.3 ms), and EI-Nexus still has fewer than half the inliers at a lower
+  ratio. The event frame, with the same 6.6 ms window, keeps 360 inliers at ratio 0.85: the window
+  contains enough scene structure.
+- **What the data suggests: noisier events in the dark.** Event rate 1.7× higher despite less light
+  (16.2 vs 9.6 events/ms), twice the share of isolated events (3.1 vs 1.4 %), fine grain over the
+  whole dark image. EI-Nexus matches with plain mutual nearest neighbour, i.e. only on descriptor
+  quality; its inlier ratio halves in the dark while LightGlue's (E2VID, event frame) does not.
+- **Inconclusive**: noise vs. domain gap (MVSEC, 0.4 s windows) cannot be separated with this data,
+  and E2VID / event frame vs EI-Nexus also differ in the matcher (next: matcher comparison).
+
+### 3. Runtime per query and stage — `scripts/benchmark_runtime.py`
+01, 50 queries (+3 warm-up), all methods in one run, alone on the GPU, on AC. i7-11370H, RTX 3050 Ti
+Laptop. Median ms per query (`results/runtime_benchmark.{json,csv}`, power log `runtime_power_log.csv`):
+
+| method | input | representation | local features | NetVLAD + retrieval | matching (10 pairs) | PnP | total |
+|---|---|---|---|---|---|---|---|
+| RGB frame | 81.5 cpu (PNG read) | – | 19.5 gpu | 69.7 gpu | 224.9 gpu | 8.4 cpu | 402 |
+| E2VID | – | 804 gpu (12 windows) | 19.6 gpu | 69.9 gpu | 225.9 gpu | 9.2 cpu | 1129 |
+| event frame | 19.6 cpu | 3.3 cpu | 19.6 gpu | 70.2 gpu | 227.5 gpu | 10.1 cpu | 350 |
+| time surface | 18.2 cpu | 9.3 cpu | 19.8 gpu | 70.2 gpu | 257.4 gpu | 10.0 cpu | 383 |
+| high-pass | 81.9 cpu (5 tau of events) | 12.4 cpu | 20.1 gpu | 70.2 gpu | 266.9 gpu | 11.5 cpu | 478 |
+| EI-Nexus | 20.5 cpu | 33.4 cpu | 104.2 gpu | (E2VID's pairs) | 14.7 gpu (MNN) | 18.6 cpu | 192 (1066 incl. E2VID retrieval) |
+
+- **E2VID: 54.8 ms per window (network) + 12.2 ms reading events; 89 windows per stream second on
+  01 → real-time factor 6.0** (4.9 network only), ~12 windows = 804 ms per query interval. It must
+  process every window, not only those at queries.
+- LightGlue on 10 pairs (~23 ms per pair) dominates all image-based methods.
+- Power during the run: P0 throughout under load; the **enforced power limit varied between 32 and
+  46 W** (45.9 W most of the time), draw median 40 W (5–95 %: 15–47 W), max 71 °C.
+- **This corrects the 18.12. hardware note:** the 16 W cap was real then (P5 under load,
+  265 ms per E2VID window), but it is a power state, not a fixed property of the laptop. In the
+  state above E2VID is ~4.8× faster. Report the benchmark numbers with this power state.
+
+### 4. Figure with example queries — `scripts/figure_examples.py`
+`results/figures/01_peanuts_light_examples.jpg` (caption with the selection rule in the figure and in
+`01_peanuts_light_examples.txt`). Easy: frame 1275 (all four methods < 0.9 cm). Hard: frame 1755
+(RGB frame 0.64 cm, E2VID 0.67 cm, event frame fails with 8 inliers, EI-Nexus 10 cm).
+
 ## 2026-12-24 (Jan)
 
 ### Done since 22.12.
