@@ -26,7 +26,23 @@ cam0 with the RGB queries (note: the maps were triangulated with cam0's official
 control is biased towards them and only tests the procedure).
 One run, no tuning. The main table keeps the official calibration.
 
-Usage (from the repository root):  python scripts/selfcal_intrinsics.py [--part cam1|cam0|all]
+EXPLORATORY follow-up (--part persequence, --part cam0ba; the idea came from the data): did the
+focal length change between recording sessions (00, 01: 13.02.; 08: 17.02.; 09: 21.02.)?
+  persequence  cam1 intrinsics estimated from EACH sequence alone (same method), each applied to all
+               four sequences (PnP re-run) -> 4 x 4 matrices of forward offset and recall 2 cm / 1 deg
+               (diagonal: estimated and tested on the same sequence, without ground truth)
+  prediction, fixed BEFORE the run:
+    P1  dfx(00) and dfx(01) are both smaller than dfx(08) and dfx(09), by more than 0.73 px (the
+        fold-to-fold spread of the leave-one-out estimates; the formal sigma is ~5x too small)
+    P2  within a pair (00<->01, 08<->09) the transfer works: the other sequence's estimate gives
+        |forward offset| <= 0.5 cm and a recall at most 5 points below the target's own estimate
+    P3  across the pairs it does not (P2's criterion fails)
+    The prediction holds only if P1, all P2 and all P3 hold.
+  cam0ba       the cam0 control above is circular (the maps were built with cam0's official values):
+               bundle adjustment with FREE cam0 intrinsics on COPIES of the maps
+               (<output_dir>/sfm_ba_free_cam0/), change per sequence
+
+Usage (from the repository root):  python scripts/selfcal_intrinsics.py [--part cam1|cam0|all|persequence|cam0ba]
 Output: results/selfcal_intrinsics.json, results/latex/selfcal.tex
 """
 import json
@@ -236,6 +252,81 @@ def study(kind, cam_index, apply_to):
     return out
 
 
+def per_sequence():
+    """cam1 intrinsics from each sequence alone, applied to all four (E2VID); prediction check."""
+    rng = np.random.default_rng(SEED)
+    official = np.array(load_calib(load_config(f"configs/{SEQUENCES[0]}.yaml")["calib_file"])[1]["params"])
+    data = {s: Sequence(s, "e2vid") for s in SEQUENCES}
+    est, out = {"official": official}, dict(official=dict(zip(NAMES, official)), estimates={}, matrix={})
+    for s, d in data.items():
+        cal = calibrate({s: d.training_data(rng)}, official)
+        est[s] = cal["params"]
+        out["estimates"][s] = dict(change=dict(zip(NAMES, cal["params"] - official)),
+                                   sigma=dict(zip(NAMES, cal["sigma"])), n_queries=cal["n_queries"],
+                                   rms_px_before=cal["rms_px_before"], rms_px_after=cal["rms_px_after"],
+                                   median_abs_corr_cx_roty=cal["median_abs_corr_cx_roty"])
+        print(f"[{s}] dfx {cal['params'][0] - official[0]:+.2f} ± {cal['sigma'][0]:.2f} px, "
+              f"dfy {cal['params'][1] - official[1]:+.2f}, dcx {cal['params'][2] - official[2]:+.2f}, "
+              f"dcy {cal['params'][3] - official[3]:+.2f}, dk1 {cal['params'][4] - official[4]:+.4f}")
+    for src, p in est.items():
+        out["matrix"][src] = {t: summarize(data[t].relocalize(p)) for t in SEQUENCES}
+    m = out["matrix"]
+    print("\nforward offset [cm] (rows: estimated from, columns: applied to)")
+    print(f"{'':<23}" + "".join(f"{t[:2]:>10}" for t in SEQUENCES))
+    for src in est:
+        print(f"{src:<23}" + "".join(f"{m[src][t]['forward_offset_cm']:+10.2f}" for t in SEQUENCES))
+    print("recall 2 cm / 1 deg [%]")
+    for src in est:
+        print(f"{src:<23}" + "".join(f"{m[src][t]['recall_2cm_1deg']:10.1f}" for t in SEQUENCES))
+
+    # prediction check (criteria fixed in the docstring before the run)
+    dfx = {s: est[s][0] - official[0] for s in SEQUENCES}
+    s00, s01, s08, s09 = SEQUENCES
+    p1 = max(dfx[s00], dfx[s01]) + 0.73 < min(dfx[s08], dfx[s09])
+
+    def transfers(a, b):
+        r, own = m[a][b], m[b][b]
+        return abs(r["forward_offset_cm"]) <= 0.5 and r["recall_2cm_1deg"] >= own["recall_2cm_1deg"] - 5
+    within = {f"{a[:2]}->{b[:2]}": transfers(a, b) for a, b in [(s00, s01), (s01, s00), (s08, s09), (s09, s08)]}
+    across = {f"{a[:2]}->{b[:2]}": not transfers(a, b)
+              for a in (s00, s01, s08, s09) for b in ((s08, s09) if a in (s00, s01) else (s00, s01))}
+    out["prediction"] = dict(P1=bool(p1), dfx=dfx, P2_within=within, P3_across_fails=across,
+                             holds=bool(p1 and all(within.values()) and all(across.values())))
+    print(f"\nP1 (dfx 00, 01 < 08, 09 by > 0.73 px): {p1}  {dict((k[:2], round(v, 2)) for k, v in dfx.items())}")
+    print(f"P2 within pairs transfer: {within}")
+    print(f"P3 across pairs do not transfer: {across}")
+    print(f"prediction holds: {out['prediction']['holds']}")
+    return out
+
+
+def cam0_ba():
+    """Bundle adjustment with free cam0 intrinsics on copies of the maps."""
+    official = np.array(load_calib(load_config(f"configs/{SEQUENCES[0]}.yaml")["calib_file"])[0]["params"])
+    out = dict(official=dict(zip(NAMES, official)), sequences={})
+    for seq in SEQUENCES:
+        cfg = load_config(f"configs/{seq}.yaml")
+        rec = pycolmap.Reconstruction(cfg["output_dir"] / "sfm")       # read only; written to a copy
+        cams = list(rec.cameras.values())
+        before = np.array(cams[0].params)
+        err0 = rec.compute_mean_reprojection_error()
+        opt = pycolmap.BundleAdjustmentOptions()
+        opt.refine_focal_length = opt.refine_principal_point = opt.refine_extra_params = True
+        pycolmap.bundle_adjustment(rec, opt)
+        after = np.array(list(rec.cameras.values())[0].params)
+        dst = cfg["output_dir"] / "sfm_ba_free_cam0"
+        dst.mkdir(exist_ok=True)
+        rec.write(dst)
+        out["sequences"][seq] = dict(n_cameras=len(cams), before=dict(zip(NAMES, before)),
+                                     change=dict(zip(NAMES, after - before)),
+                                     reproj_px_before=err0, reproj_px_after=rec.compute_mean_reprojection_error(),
+                                     n_images=rec.num_reg_images(), n_points=rec.num_points3D())
+        d = after - before
+        print(f"[{seq}] cam0 free BA: dfx {d[0]:+.2f} ({100 * d[0] / before[0]:+.2f} %), dfy {d[1]:+.2f}, "
+              f"dcx {d[2]:+.2f}, dcy {d[3]:+.2f}, dk1 {d[4]:+.4f}, dk2 {d[5]:+.4f}; reprojection "
+              f"{err0:.3f} -> {rec.compute_mean_reprojection_error():.3f} px")
+    return out
+
+
 def latex(res):
     lines = [r"\begin{tabular}{llrrrrrr}", r"\toprule",
              r"held out & method & \multicolumn{2}{c}{forward offset [cm]} & \multicolumn{2}{c}{rotation about $y$ [$^\circ$]} "
@@ -256,13 +347,22 @@ def latex(res):
 def main():
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--part", choices=("cam1", "cam0", "all"), default="all",
+    ap.add_argument("--part", choices=("cam1", "cam0", "all", "persequence", "cam0ba"), default="all",
                     help="run only one study; results are merged into the existing JSON")
     ap.add_argument("--skip-event-frame", action="store_true", help="cam1: apply to E2VID and EI-Nexus only")
     ap.add_argument("--apply-only", help="apply the stored cam1 fold estimates to this method (no estimation)")
     args = ap.parse_args()
     path = Path("results/selfcal_intrinsics.json")
     res = json.loads(path.read_text()) if path.exists() and (args.part != "all" or args.apply_only) else {}
+    if args.part in ("persequence", "cam0ba"):          # exploratory, separate file
+        p2 = Path("results/selfcal_sessions.json")
+        r2 = json.loads(p2.read_text()) if p2.exists() else {}
+        r2["note"] = "EXPLORATORY: hypothesis (focal length changed between sessions) came from the data"
+        r2["cam1_per_sequence" if args.part == "persequence" else "cam0_free_ba"] = (
+            per_sequence() if args.part == "persequence" else cam0_ba())
+        p2.write_text(json.dumps(r2, indent=2, default=to_json))
+        print(f"[done] {p2}")
+        return
     if args.apply_only:              # apply the stored cam1 fold estimates to one more method
         for held, fold in res["cam1_from_e2vid"]["folds"].items():
             off = np.array(list(res["cam1_from_e2vid"]["official"].values()))
