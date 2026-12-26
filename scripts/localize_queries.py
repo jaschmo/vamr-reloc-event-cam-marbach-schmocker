@@ -40,7 +40,8 @@ from common import (GroundTruth, event_window, upsert_results_row, gt_camera_pos
                     load_calib, load_config, load_frames, pose_errors, query_name, run_label,
                     sfm_to_world, summarize)
 
-EVENT_KINDS = ("e2vid", "event_frame", "time_surface", "highpass")   # WP2: images from events
+EVENT_KINDS = ("e2vid", "event_frame", "time_surface", "highpass",   # WP2: images from events
+               "highpass_ct")                                       # high-pass, constant tau (159 ms)
 DIRECT_KINDS = ("einexus_mnn",)    # WP3: features directly from events (einexus_features.py)
 QUERY_KINDS = ("frames",) + EVENT_KINDS + DIRECT_KINDS
 
@@ -252,6 +253,9 @@ def main():
                     help="other matcher than the type's default (output files get a suffix)")
     ap.add_argument("--pairs-from", help="reuse the retrieval pairs of this query name, e.g. "
                                          "e2vid_n0.35 (output files get a suffix)")
+    ap.add_argument("--evaluate-only", action="store_true",
+                    help="no new localization: re-evaluate the existing results of this run against "
+                         "the current image timestamps (e.g. after a change of the image-time rule)")
     ap.add_argument("--max-query-keypoints", type=int,
                     help="control: use only the top K query keypoints by score (copies of the "
                          "existing features; needs --pairs-from; output files get _k<K>)")
@@ -283,50 +287,63 @@ def main():
     if spec.kind in EVENT_KINDS + DIRECT_KINDS:
         check_event_extrinsics(gt, spec, T_body_rgb, load_calib(cfg["calib_file"])[2])
 
-    # ---- features, retrieval, matching (same for all query types) ----------------------
-    # Query features go into the shared feature files (localize_sfm reads query and map features
-    # from one file). overwrite=True re-extracts only these names, so they are never stale.
-    local_conf = extract_features.confs[fc["local"]]
-    matcher_conf = match_features.confs[spec.matcher or fc["matcher"]]
-    local_feats = out / (local_conf["output"] + ".h5")
-    if args.max_query_keypoints:
-        if not spec.pairs_from:
-            raise ValueError("--max-query-keypoints needs --pairs-from (the subset has no images)")
-        if not has_features(local_feats, spec.names):
-            raise RuntimeError(f"features of {spec.name} missing: localize {spec.name} first")
-        k = args.max_query_keypoints
-        spec.names = subset_keypoints(local_feats, spec, k)
-        spec.features_given = True
-        spec.out_name += f"_k{k}"
-        spec.local_feat = f"{spec.local_feat or fc['local']}_top{k}"
-        print(f"[features] top {k} query keypoints by score -> {spec.out_name}")
-    if spec.features_given:
-        check_given_features(local_feats, spec.names)
-    elif spec.out_name != spec.name and has_features(local_feats, spec.names):
-        # a --matcher / --pairs-from variant uses exactly the features of the default run
-        print(f"[features] reusing the existing features of {spec.name} (variant {spec.out_name})")
+    if args.evaluate_only:
+        # re-evaluate the existing PnP results (logs) against the CURRENT image timestamps
+        # (e.g. after a change of the image-time rule); no features, retrieval, matching or PnP
+        if args.max_query_keypoints:
+            k = args.max_query_keypoints
+            spec.names = [f"{spec.name}_k{k}/images/{f}" for f in spec.frame_names]
+            spec.out_name += f"_k{k}"
+            spec.local_feat = f"{spec.local_feat or fc['local']}_top{k}"
+        results = out / f"results_{spec.out_name}.txt"
+        if not Path(f"{results}_logs.pkl").exists():
+            raise FileNotFoundError(f"{results}_logs.pkl: --evaluate-only needs an earlier run")
+        print(f"[evaluate-only] {spec.out_name}: existing poses, current image times")
     else:
-        local_feats = extract_features.main(local_conf, spec.image_root, out,
-                                            image_list=spec.names, overwrite=True)
+        # ---- features, retrieval, matching (same for all query types) ----------------------
+        # Query features go into the shared feature files (localize_sfm reads query and map features
+        # from one file). overwrite=True re-extracts only these names, so they are never stale.
+        local_conf = extract_features.confs[fc["local"]]
+        matcher_conf = match_features.confs[spec.matcher or fc["matcher"]]
+        local_feats = out / (local_conf["output"] + ".h5")
+        if args.max_query_keypoints:
+            if not spec.pairs_from:
+                raise ValueError("--max-query-keypoints needs --pairs-from (the subset has no images)")
+            if not has_features(local_feats, spec.names):
+                raise RuntimeError(f"features of {spec.name} missing: localize {spec.name} first")
+            k = args.max_query_keypoints
+            spec.names = subset_keypoints(local_feats, spec, k)
+            spec.features_given = True
+            spec.out_name += f"_k{k}"
+            spec.local_feat = f"{spec.local_feat or fc['local']}_top{k}"
+            print(f"[features] top {k} query keypoints by score -> {spec.out_name}")
+        if spec.features_given:
+            check_given_features(local_feats, spec.names)
+        elif spec.out_name != spec.name and has_features(local_feats, spec.names):
+            # a --matcher / --pairs-from variant uses exactly the features of the default run
+            print(f"[features] reusing the existing features of {spec.name} (variant {spec.out_name})")
+        else:
+            local_feats = extract_features.main(local_conf, spec.image_root, out,
+                                                image_list=spec.names, overwrite=True)
 
-    pairs_q = out / f"pairs-query-{spec.out_name}.txt"
-    if spec.pairs_from:
-        reuse_pairs(out / f"pairs-query-{spec.pairs_from}.txt", pairs_q, spec)
-    else:
-        global_conf = extract_features.confs[fc["global"]]
-        global_feats = extract_features.main(global_conf, spec.image_root, out,
-                                             image_list=spec.names, overwrite=True)
-        pairs_from_retrieval.main(global_feats, pairs_q, num_matched=lc["num_retrieved"],
-                                  query_list=spec.names, db_model=sfm_dir)
-    matches_q = match_features.main(matcher_conf, pairs_q, local_conf["output"], out,
-                                    overwrite=True)
+        pairs_q = out / f"pairs-query-{spec.out_name}.txt"
+        if spec.pairs_from:
+            reuse_pairs(out / f"pairs-query-{spec.pairs_from}.txt", pairs_q, spec)
+        else:
+            global_conf = extract_features.confs[fc["global"]]
+            global_feats = extract_features.main(global_conf, spec.image_root, out,
+                                                 image_list=spec.names, overwrite=True)
+            pairs_from_retrieval.main(global_feats, pairs_q, num_matched=lc["num_retrieved"],
+                                      query_list=spec.names, db_model=sfm_dir)
+        matches_q = match_features.main(matcher_conf, pairs_q, local_conf["output"], out,
+                                        overwrite=True)
 
-    # ---- PnP + RANSAC against the 3D map ----------------------------------------------
-    queries_file = out / f"queries_{spec.out_name}_with_intrinsics.txt"
-    write_queries_with_intrinsics(queries_file, spec.names, spec.camera)
-    results = out / f"results_{spec.out_name}.txt"
-    localize_sfm.main(sfm_dir, queries_file, pairs_q, local_feats, matches_q, results,
-                      ransac_thresh=lc["ransac_thresh_px"])
+        # ---- PnP + RANSAC against the 3D map ----------------------------------------------
+        queries_file = out / f"queries_{spec.out_name}_with_intrinsics.txt"
+        write_queries_with_intrinsics(queries_file, spec.names, spec.camera)
+        results = out / f"results_{spec.out_name}.txt"
+        localize_sfm.main(sfm_dir, queries_file, pairs_q, local_feats, matches_q, results,
+                          ransac_thresh=lc["ransac_thresh_px"])
 
     # Poses are read from the logs, not from results_<kind>.txt: hloc writes only the last path
     # component of each name there (e2vid/images/x.png -> x.png), the logs keep the full name.
@@ -340,7 +357,10 @@ def main():
     inliers = np.zeros(n_q, int)
     success = np.zeros(n_q, bool)
     for i, n in enumerate(spec.names):
-        ret = logs.get(n, {}).get("PnP_ret")
+        lg = logs.get(n)
+        if lg is None:          # logs of an older run under an older folder name: match by frame
+            lg = next((v for k, v in logs.items() if Path(k).name == Path(n).name), {})
+        ret = lg.get("PnP_ret")
         # hloc falls back to the top retrieved map pose when PnP fails; we count that as a failure
         if ret is None:
             continue
