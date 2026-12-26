@@ -2,6 +2,36 @@
 
 Newest entry first. Short and factual; details are in the scripts' docstrings and in `results/`.
 
+## 2026-12-26 (Elias, repository cleanup for hand-in)
+
+- **Scripts sorted** (git mv, no method code changed): main pipeline stays in `scripts/`, analyses
+  are in `scripts/analysis/`, tables and figures for the report in `scripts/report/`. Commands in
+  older entries below use the old paths: `scripts/<name>.py` is now `scripts/analysis/<name>.py`
+  or `scripts/report/<name>.py` for the moved scripts (`analyze_bias.py`, `benchmark_runtime.py`,
+  `make_latex_tables.py`, `make_paper_figures.py`, ...).
+- **Check:** `--help` or an import test passes for every script; `make_latex_tables.py` and
+  `make_paper_figures.py` (a–e) regenerate the stored tables and figures identically (PDFs up to
+  their creation date). `benchmark_runtime.py` ran end to end on 2 queries of 01 (outputs not kept).
+- Colab notebook clones `master`.
+- README rewritten: overview, installation, data, one command per sequence, and a table
+  "result in the report → command → output". Its former project plan is kept here:
+
+#### Work packages (original project plan, as in the README until 26.12)
+
+- **WP1 — RGB map + upper reference.** Build a 3D map from the RGB frames (hloc/COLMAP SfM), align
+  it to the mocap ground truth (Sim(3) + hand-eye), and localize held-out RGB frames in it.
+- **WP2 — Images from events.** Reconstruct images from the events (E2VID) and localize them in the
+  same RGB map. The B3 baselines (event frame, time surface, high-pass integration) belong here:
+  simpler event representations fed through the same `--query` pipeline, to show how much the
+  reconstruction quality matters.
+- **WP3 — Direct event-image matching.** Localize directly from events, without image
+  reconstruction, using the event-image matcher of reference [6] (paper not yet received; candidate:
+  EI-Nexus). Part of the project, not optional (supervisor's FAQ: "WP1 to WP4 are the project").
+- **WP4 — Evaluation and analysis.** Compare all query types against ground truth (position/rotation
+  error, recall at thresholds, failures, runtime) across sequences (lighting 00 vs 01, fast motion
+  08 vs 01, other scene 09), and analyze when and why methods fail (e.g. the calibration offset of
+  the event camera).
+
 ## 2026-12-26 (Elias, late)
 
 All `run=elias`, window n0.35 unless noted, common queries per sequence.
