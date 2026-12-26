@@ -2,6 +2,65 @@
 
 Newest entry first. Short and factual; details are in the scripts' docstrings and in `results/`.
 
+## 2026-12-26 (Elias, afternoon)
+
+All `run=elias`, window n0.35 unless noted, common queries per sequence. Event frame still evaluated
+at its MEAN event time here (changed to the window end afterwards, see the next entry). McNemar
+p-values are too optimistic (queries 133 ms apart are not independent); "clear" = p < 0.05 with and
+without the longest block of consecutive queries favouring the winner (`scripts/compare_variants.py`).
+
+### Matcher comparison: {E2VID, event frame, EI-Nexus} x {NN-mutual, LightGlue}, all with E2VID's pairs
+`results/variant_comparison.{json,csv}`, `results/figures/matcher_comparison.png`. New options in
+`localize_queries.py`: `--matcher`, `--pairs-from`, `--max-query-keypoints` (output files get a suffix;
+defaults unchanged). Recall 2 cm / 1°, raw | mean offset removed (2-fold CV):
+
+| | 00 | 01 | 08 | 09 |
+|---|---|---|---|---|
+| E2VID + LightGlue | 97.9 \| 97.9 | 74.4 \| 88.3 | 53.6 \| 87.5 | 27.4 \| 94.8 |
+| E2VID + NN | 97.9 \| 96.9 | 75.6 \| 88.3 | 52.2 \| 86.5 | 26.7 \| 94.1 |
+| event frame + LightGlue | 95.9 \| 95.9 | 73.9 \| 86.7 | 45.6 \| 79.0 | 30.4 \| 91.1 |
+| event frame + NN | 90.7 \| 95.9 | 71.7 \| 84.4 | 39.1 \| 76.0 | 19.3 \| 86.7 |
+| EI-Nexus + LightGlue | 96.9 \| 94.8 | 81.1 \| 90.0 | 56.9 \| 86.1 | 41.5 \| 97.0 |
+| EI-Nexus + NN | 79.4 \| 85.6 | 83.9 \| 89.4 | 60.1 \| 84.9 | 46.7 \| 95.6 |
+
+- **EI-Nexus's weakness in the dark is the matcher**: with LightGlue 96.9 % on 00 (clear vs NN, raw
+  and offset-removed), as good as E2VID. On 01 / 08 / 09 LightGlue does not help EI-Nexus.
+- E2VID: matcher makes no difference. Event frame: LightGlue clearly better on 08.
+- **EI-Nexus vs E2VID (same matcher, same pairs): raw clearly better on 01, 08, 09, offset-removed
+  never clearly different.** Its raw lead comes from its smaller forward offset, not from better matches.
+- **Keypoint control** (top 1024 query keypoints, as EI-Nexus): E2VID images never have more than
+  1024 SuperPoint keypoints (median 544–617, max 873), so nothing changes; event frame (30–79 % of the
+  queries above 1024): no clear change anywhere. No conclusion changes.
+
+### EI-Nexus count:1.4 on 08 and 09 (sequences not used to choose the window)
+Decision rule fixed before the run: better if raw recall is higher on both AND McNemar p < 0.05 on
+at least one. 08: 60.1 → 61.9 % (p = 0.18), 09: 46.7 → 52.6 % (p = 0.057): **no clear difference**.
+Offset-removed partly disagrees: 08 84.9 → 88.3 % (clear), 09 95.6 → 97.8 % (p = 0.25). Window
+durations at n1.4: 08 33.5 ms, 09 71.8 ms. (00: 79.4 → 95.9 %, clear.)
+
+### Recall and errors vs. GT speed — `scripts/analyze_speed.py`
+`results/speed_bins.{csv,json}`, `results/figures/speed_bins.png`, `speed_bins_per_sequence.png`
+(queries per bin in the tables and tick labels).
+- No consistent speed dependence of the recall within the sequences. The pooled drop above 150 °/s
+  (RGB frames too) comes from 01's weak map region (all 9 RGB failures among 01's fast queries are in
+  frames 1485–1615); 08 stays at 91–98 % (5 cm / 2°) above 150 °/s.
+- Real effect: rotation error above 150 °/s in 08 (n = 43) for all methods: RGB 0.2 → 0.43°, event
+  frame → 0.86° (largest), E2VID → 0.59° (smallest).
+
+### Failure cases 08, frames 2955–3005 — `scripts/failure_cases.py`
+`results/figures/failure_08_peanuts_running_2955-3005.jpg`. **Not matching failures**: 540–920 inliers,
+correct retrieval (nearest map image ≤ 6 cm), slower than the surroundings, RGB 0.4 cm. The error is
+almost purely forward (z ≈ +5 cm) while the camera looks across the room (inliers at ~5.3 m, the
+deepest part of 08); when the depth drops to 1.8 m (~frame 3060) z falls to ~2 cm. All event methods
+are affected similarly (E2VID 6/6 above 5 cm, EI-Nexus 3/6, event frame 3/6): **the 18.12. "E2VID-only
+failures" are the forward offset crossing the 5 cm threshold.**
+
+### Time-convention check — `scripts/eval_time_convention.py`
+`results/time_convention.{json,csv}` (current = mean time for the event frame). Moving the event frame
+to its window end changes its raw recall by up to 10 points (01: 70.0 → 60.6 %, 09: 27.4 → 17.0 %,
+00 / 08 up); the ranking only changes inside the middle group (event frame / high-pass / time
+surface). Best fitted shifts (diagnostic only): E2VID −1.5…+6 ms, EI-Nexus −2.5…+6.5 ms.
+
 ## 2026-12-26 (Elias)
 
 ### Setup on Elias's machine
