@@ -2,6 +2,70 @@
 
 Newest entry first. Short and factual; details are in the scripts' docstrings and in `results/`.
 
+## 2026-12-26 (Elias, evening)
+
+### One rule for the evaluation time: every event method at the END of its window
+- `make_event_images.py`: the event frame's image time is now the window end t_q (was the mean
+  event time). E2VID (last event of its window), time surface, high-pass and EI-Nexus (t_q) already
+  followed this rule. All 20 `run=elias` event frame rows (default + matcher / keypoint variants, 4
+  sequences) were re-localized and replaced; nothing else changed. The mean-time numbers stay as a
+  sensitivity check: `results/time_convention.json` ("current") and `results/latex/time_sensitivity.tex`.
+- Event frame, window end vs mean time (recall 2 cm / 1°): 00 95.9 vs 93.8 %, 01 60.6 vs 70.0 %,
+  08 47.8 vs 44.2 %, 09 17.0 vs 27.4 %; its median rotation error grows on 01 / 09 (0.61 / 0.64°).
+- **Two afternoon statements change** (they depended on this convention): on 08, event frame
+  LightGlue vs NN is still clear raw but no longer offset-removed (83.7 vs 82.1 %); EI-Nexus vs event
+  frame offset-removed on 08 is no longer clear (86.1 vs 83.7 %). All other conclusions stand.
+  Re-run with the rule: `variant_comparison`, `speed_bins`, `dark_analysis`, example figure.
+
+### LaTeX tables for the report — `scripts/make_latex_tables.py` → `results/latex/`
+`run=elias`, common queries per sequence, official calibration, need `booktabs` + `multirow`.
+- `main_table.tex`: 6 methods × 4 sequences, medians, recall at 2 / 5 / 10 cm, and the largest
+  difference to Jan's `comparison.csv`: ≤ 3.7 percentage points and ≤ 0.11 cm everywhere except 09
+  (event frame 7.4 pp, EI-Nexus 5.9 pp at 2 cm / 1°; on 09 most queries lie near 2 cm because of the
+  forward offset, and one query = 0.74 pp). The event frame is compared at Jan's mean-time convention.
+- `maps.tex`: registered 104/104, 184/186, 503/503, 138/138; mean reprojection error 1.28–1.40 px;
+  alignment residuals median 0.53–0.64 cm / 0.22–0.45°.
+- `speeds.tex`: GT speed at the query times, median / 95th percentile: 00 0.64 / 1.18 m/s,
+  33 / 129 °/s; 01 0.88 / 1.21, 35 / 175; 08 0.86 / 2.33, 48 / 170; 09 0.74 / 1.20, 36 / 67.
+- `time_sensitivity.tex`, `selfcal.tex` (below).
+
+### Self-calibration test of cam1 (no ground truth) — `scripts/selfcal_intrinsics.py`
+E2VID's PnP inlier matches (≤ 150 per query), map points fixed, one shared set of OPENCV intrinsics +
+all query poses, Huber 2 px, sequences weighted equally; leave one sequence out, then PnP re-run on
+the held-out sequence. One run, no tuning. `results/selfcal_intrinsics.json`, `results/latex/selfcal.tex`.
+
+Estimated change of the cam1 intrinsics (4 folds): **fx +5.2…+7.0 px (+1.0–1.3 %)**, fy +4.0…+5.7,
+**cx −0.06…+0.12 px** (formal σ 0.5–0.7), cy +0.42…+0.60, k1 +0.018…+0.020, k2 −0.050…−0.059.
+Formal σ of fx 0.13–0.19 px, but the fold-to-fold spread is 0.73 px: **the formal uncertainties are
+~5× too small.** Correlations: fx–fy 0.82, fx–k1 −0.74, k1–k2 −0.96, **cx–p2 0.95**, cy–p1 0.77;
+**cx vs. each query's rotation about y: median |corr| 0.63–0.80.**
+
+Before → after on the held-out sequence (official extrinsics in the GT):
+
+| held out | E2VID forward offset | E2VID rotation about y | E2VID recall 2 cm/1° | EI-Nexus recall | event frame recall |
+|---|---|---|---|---|---|
+| 00 | +0.39 → −1.38 cm | 0.33 → 0.30° | 97.9 → 79.4 % | 82.5 → 57.7 % | 95.9 → 84.5 % |
+| 01 | +0.95 → −1.79 cm | 0.36 → 0.34° | 74.4 → 52.8 % | 84.4 → 34.4 % | 60.6 → 51.7 % |
+| 08 | +1.71 → +0.26 cm | 0.32 → 0.31° | 53.4 → 95.0 % | 60.7 → 94.8 % | 47.4 → 89.9 % |
+| 09 | +2.21 → +0.24 cm | 0.29 → 0.27° | 27.4 → 91.1 % | 48.1 → 92.6 % | 17.8 → 81.5 % |
+
+Control cam0 (RGB queries): fx +0.22 px, cx +0.03…+0.08 ± 0.65–0.87 px, errors unchanged (biased
+towards the official values, because the maps were triangulated with them; it only shows the
+procedure creates no spurious change).
+- **Rotation about y: it does not disappear** (−0.01…−0.09°) and cx stays at ~0 → by the rule
+  agreed beforehand, the **extrinsics are the likely cause, not cx**. Caveat: cx is strongly
+  correlated with the per-query rotation (0.63–0.80) and with p2 (0.95), and the formal σ_cx is
+  probably ~5× too small, so a +3.5 px cx error is not strictly excluded: this leans towards the
+  extrinsics but is not decisive.
+- **Forward offset: one shared cam1 intrinsic set does not explain it.** A ~1.2 % larger focal
+  length removes it on 08 and 09 (and does so for all three methods, i.e. also for the independent
+  EI-Nexus and event frame matches), but overshoots on 00 and 01 (−1.4…−2.3 cm, recall down). The
+  reprojection-optimal intrinsics are not the GT-optimal ones on 00 / 01. **Inconclusive about the
+  cause; cam1's intrinsics alone are ruled out as the explanation for all sequences.** Observation,
+  not tested: the two sequences it fixes (08: 17.02., 09: 21.02.) were recorded on other days than
+  00 / 01 (13.02.), all with `calib_01`. Possible next step: self-calibrate on 00 + 01 only vs 08 + 09 only.
+- The main table keeps the official calibration.
+
 ## 2026-12-26 (Elias, afternoon)
 
 All `run=elias`, window n0.35 unless noted, common queries per sequence. Event frame still evaluated
