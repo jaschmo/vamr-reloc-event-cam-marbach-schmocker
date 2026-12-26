@@ -1,0 +1,258 @@
+{
+  "criterion": "similar = |delta recall| <= 3.0 pp at 2 cm/1 deg and 5 cm/2 deg on every sequence",
+  "sequences": {
+    "00_peanuts_dark": {
+      "n": 97,
+      "E2VID pairs": {
+        "recall_2cm_1deg": 79.38144329896907,
+        "recall_5cm_2deg": 96.90721649484536,
+        "median_t_cm": 1.012,
+        "median_r_deg": 0.611,
+        "nearest_map_image_in_top10_percent": 80.41237113402062,
+        "nearest_map_image_top1_percent": 26.804123711340207
+      },
+      "event frame pairs": {
+        "recall_2cm_1deg": 74.22680412371135,
+        "recall_5cm_2deg": 92.78350515463917,
+        "median_t_cm": 1.126,
+        "median_r_deg": 0.614,
+        "nearest_map_image_in_top10_percent": 64.94845360824742,
+        "nearest_map_image_top1_percent": 15.463917525773196
+      },
+      "delta_pp": {
+        "recall_2cm_1deg": -5.154639175257728,
+        "recall_5cm_2deg": -4.123711340206185
+      },
+      "differing_queries": {
+        "2cm_1deg": {
+          "only_E2VID_pairs": [
+            "frame_0000000085.png",
+            "frame_0000000515.png",
+            "frame_0000000665.png",
+            "frame_0000000695.png",
+            "frame_0000000715.png",
+            "frame_0000000755.png",
+            "frame_0000000775.png",
+            "frame_0000000825.png",
+            "frame_0000000905.png",
+            "frame_0000000915.png"
+          ],
+          "only_event_frame_pairs": [
+            "frame_0000000065.png",
+            "frame_0000000165.png",
+            "frame_0000000195.png",
+            "frame_0000000745.png",
+            "frame_0000000795.png"
+          ]
+        },
+        "5cm_2deg": {
+          "only_E2VID_pairs": [
+            "frame_0000000025.png",
+            "frame_0000000045.png",
+            "frame_0000000495.png",
+            "frame_0000000715.png",
+            "frame_0000000755.png"
+          ],
+          "only_event_frame_pairs": [
+            "frame_0000000925.png"
+          ]
+        }
+      }
+    },
+    "01_peanuts_light": {
+      "n": 180,
+      "E2VID pairs": {
+        "recall_2cm_1deg": 84.44444444444444,
+        "recall_5cm_2deg": 93.88888888888889,
+        "median_t_cm": 1.0514999999999999,
+        "median_r_deg": 0.5215000000000001,
+        "nearest_map_image_in_top10_percent": 91.11111111111111,
+        "nearest_map_image_top1_percent": 24.444444444444443
+      },
+      "event frame pairs": {
+        "recall_2cm_1deg": 82.22222222222221,
+        "recall_5cm_2deg": 91.66666666666666,
+        "median_t_cm": 1.1265,
+        "median_r_deg": 0.5275000000000001,
+        "nearest_map_image_in_top10_percent": 67.22222222222223,
+        "nearest_map_image_top1_percent": 9.444444444444445
+      },
+      "delta_pp": {
+        "recall_2cm_1deg": -2.2222222222222285,
+        "recall_5cm_2deg": -2.2222222222222285
+      },
+      "differing_queries": {
+        "2cm_1deg": {
+          "only_E2VID_pairs": [
+            "frame_0000001265.png",
+            "frame_0000001405.png",
+            "frame_0000001475.png",
+            "frame_0000001635.png",
+            "frame_0000001645.png",
+            "frame_0000001755.png",
+            "frame_0000001775.png"
+          ],
+          "only_event_frame_pairs": [
+            "frame_0000000255.png",
+            "frame_0000000455.png",
+            "frame_0000000485.png"
+          ]
+        },
+        "5cm_2deg": {
+          "only_E2VID_pairs": [
+            "frame_0000001265.png",
+            "frame_0000001645.png",
+            "frame_0000001725.png",
+            "frame_0000001755.png",
+            "frame_0000001775.png"
+          ],
+          "only_event_frame_pairs": [
+            "frame_0000001515.png"
+          ]
+        }
+      }
+    },
+    "08_peanuts_running": {
+      "n": 496,
+      "E2VID pairs": {
+        "recall_2cm_1deg": 60.08064516129033,
+        "recall_5cm_2deg": 96.9758064516129,
+        "median_t_cm": 1.632,
+        "median_r_deg": 0.529,
+        "nearest_map_image_in_top10_percent": 63.70967741935484,
+        "nearest_map_image_top1_percent": 19.758064516129032
+      },
+      "event frame pairs": {
+        "recall_2cm_1deg": 57.056451612903224,
+        "recall_5cm_2deg": 95.96774193548387,
+        "median_t_cm": 1.714,
+        "median_r_deg": 0.5455000000000001,
+        "nearest_map_image_in_top10_percent": 42.54032258064516,
+        "nearest_map_image_top1_percent": 8.266129032258064
+      },
+      "delta_pp": {
+        "recall_2cm_1deg": -3.024193548387103,
+        "recall_5cm_2deg": -1.008064516129025
+      },
+      "differing_queries": {
+        "2cm_1deg": {
+          "only_E2VID_pairs": [
+            "frame_0000000055.png",
+            "frame_0000000335.png",
+            "frame_0000000835.png",
+            "frame_0000001005.png",
+            "frame_0000001145.png",
+            "frame_0000001305.png",
+            "frame_0000001395.png",
+            "frame_0000001545.png",
+            "frame_0000001665.png",
+            "frame_0000002135.png",
+            "frame_0000002425.png",
+            "frame_0000002565.png",
+            "frame_0000002885.png",
+            "frame_0000003035.png",
+            "frame_0000003155.png",
+            "frame_0000003175.png",
+            "frame_0000003185.png",
+            "frame_0000003575.png",
+            "frame_0000003635.png",
+            "frame_0000003655.png",
+            "frame_0000003695.png",
+            "frame_0000003705.png",
+            "frame_0000003725.png",
+            "frame_0000003785.png",
+            "frame_0000004125.png",
+            "frame_0000004225.png",
+            "frame_0000004255.png",
+            "frame_0000004265.png",
+            "frame_0000004575.png"
+          ],
+          "only_event_frame_pairs": [
+            "frame_0000001105.png",
+            "frame_0000001155.png",
+            "frame_0000002065.png",
+            "frame_0000002265.png",
+            "frame_0000002785.png",
+            "frame_0000002815.png",
+            "frame_0000002825.png",
+            "frame_0000002835.png",
+            "frame_0000003025.png",
+            "frame_0000003265.png",
+            "frame_0000003375.png",
+            "frame_0000003595.png",
+            "frame_0000004025.png",
+            "frame_0000004565.png"
+          ]
+        },
+        "5cm_2deg": {
+          "only_E2VID_pairs": [
+            "frame_0000000685.png",
+            "frame_0000000865.png",
+            "frame_0000001145.png",
+            "frame_0000002135.png",
+            "frame_0000002415.png",
+            "frame_0000002855.png",
+            "frame_0000003295.png",
+            "frame_0000003705.png",
+            "frame_0000003725.png",
+            "frame_0000003945.png"
+          ],
+          "only_event_frame_pairs": [
+            "frame_0000002265.png",
+            "frame_0000002925.png",
+            "frame_0000002945.png",
+            "frame_0000002985.png",
+            "frame_0000004025.png"
+          ]
+        }
+      }
+    },
+    "09_ziggy_flying_pieces": {
+      "n": 135,
+      "E2VID pairs": {
+        "recall_2cm_1deg": 46.666666666666664,
+        "recall_5cm_2deg": 100.0,
+        "median_t_cm": 2.001,
+        "median_r_deg": 0.5,
+        "nearest_map_image_in_top10_percent": 93.33333333333333,
+        "nearest_map_image_top1_percent": 27.40740740740741
+      },
+      "event frame pairs": {
+        "recall_2cm_1deg": 45.925925925925924,
+        "recall_5cm_2deg": 100.0,
+        "median_t_cm": 2.009,
+        "median_r_deg": 0.501,
+        "nearest_map_image_in_top10_percent": 74.81481481481481,
+        "nearest_map_image_top1_percent": 17.037037037037038
+      },
+      "delta_pp": {
+        "recall_2cm_1deg": -0.7407407407407405,
+        "recall_5cm_2deg": 0.0
+      },
+      "differing_queries": {
+        "2cm_1deg": {
+          "only_E2VID_pairs": [
+            "frame_0000000195.png",
+            "frame_0000000635.png",
+            "frame_0000000675.png",
+            "frame_0000000935.png",
+            "frame_0000001005.png",
+            "frame_0000001265.png"
+          ],
+          "only_event_frame_pairs": [
+            "frame_0000000295.png",
+            "frame_0000000425.png",
+            "frame_0000000465.png",
+            "frame_0000000915.png",
+            "frame_0000001025.png"
+          ]
+        },
+        "5cm_2deg": {
+          "only_E2VID_pairs": [],
+          "only_event_frame_pairs": []
+        }
+      }
+    }
+  },
+  "verdict": "worse"
+}

@@ -1,0 +1,39 @@
+{
+  "plateau_events_per_10ms": 487000,
+  "limit": 438300.0,
+  "lookback_ms": 300,
+  "sequences": {
+    "00_peanuts_dark": {
+      "max_events_per_10ms": 400565,
+      "limit_bins": 0,
+      "limit_share_percent": 0.0,
+      "empty_bins": 0,
+      "queries": 97,
+      "queries_affected": 0
+    },
+    "01_peanuts_light": {
+      "max_events_per_10ms": 488534,
+      "limit_bins": 77,
+      "limit_share_percent": 3.208333333333333,
+      "empty_bins": 26,
+      "queries": 180,
+      "queries_affected": 24
+    },
+    "08_peanuts_running": {
+      "max_events_per_10ms": 457242,
+      "limit_bins": 6,
+      "limit_share_percent": 0.08955223880597014,
+      "empty_bins": 0,
+      "queries": 502,
+      "queries_affected": 5
+    },
+    "09_ziggy_flying_pieces": {
+      "max_events_per_10ms": 216159,
+      "limit_bins": 0,
+      "limit_share_percent": 0.0,
+      "empty_bins": 0,
+      "queries": 135,
+      "queries_affected": 0
+    }
+  }
+}
