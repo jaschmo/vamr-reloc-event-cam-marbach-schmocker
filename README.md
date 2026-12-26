@@ -120,7 +120,7 @@ an analysis only reads files and writes the listed output.
 | Fig. example queries (01, easy and hard) | `make_paper_figures.py --only e` (not in the default `a,b,c,d`) | `results/figures/paper/example_queries.pdf` |
 | matcher comparison, keypoint control, EI-Nexus window and pairs | variant runs ②, then `python scripts/analysis/compare_variants.py` | `results/variant_comparison.{json,csv}`, `results/figures/matcher_comparison.png` |
 | nearest map image in the top 10 (E2VID vs. event frame pairs) | `python scripts/analysis/compare_retrieval.py` | `results/einexus_pairs.json` |
-| runtime per stage | `python scripts/analysis/benchmark_runtime.py --config configs/01_peanuts_light.yaml --queries 50` (alone on the GPU) | `results/runtime_benchmark.{json,csv}`, `results/runtime_power_log.csv` |
+| runtime table (per stage, all methods + EI-Nexus n1.4 and with event-frame retrieval; E2VID per window and real-time factor; GPU power, P-state, temperature) | `python scripts/analysis/benchmark_runtime.py --config configs/01_peanuts_light.yaml --queries 50 --runs 3 --pause 300` (alone on the GPU, ~20 min) | `results/runtime_benchmark.json` (`over_runs`: median of the run medians + spread; `per_run`), `results/runtime_benchmark.csv` (per run, query, stage), `results/runtime_power_log.csv` |
 | rotation offset, leave-one-sequence-out | `python scripts/analysis/loso_rotation.py` | `results/loso_rotation_e2vid_n0.35.json` |
 | bias analysis per sequence and method | part of `run_sequence.sh` (`analysis/analyze_bias.py`); copy with `scripts/collect_results.sh` | `results/per_sequence/<seq>/bias_analysis_*.{json,png}` |
 | dark sequence (00): event statistics | `python scripts/analysis/analyze_dark.py` | `results/dark_analysis.json`, `results/figures/dark_*.png` |
