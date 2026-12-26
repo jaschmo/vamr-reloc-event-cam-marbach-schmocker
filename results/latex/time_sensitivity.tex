@@ -1,0 +1,14 @@
+% needs \usepackage{booktabs,multirow}
+% event frame: GT at the window end (main table) vs at the mean event time (sensitivity)
+\begin{tabular}{lrrrrr}
+\toprule
+sequence & window end $-$ mean time & \multicolumn{2}{c}{median error [cm]} & \multicolumn{2}{c}{recall 2\,cm/1$^\circ$ [\%]} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+ & [ms] & window end & mean time & window end & mean time \\
+\midrule
+00 dark & 3.4 & 0.74 & 0.84 & 95.9 & 93.8 \\
+01 light & 7.1 & 1.69 & 1.42 & 60.6 & 70.0 \\
+08 running & 6.0 & 2.03 & 2.07 & 47.8 & 44.2 \\
+09 ziggy & 11.8 & 2.53 & 2.42 & 17.0 & 27.4 \\
+\bottomrule
+\end{tabular}

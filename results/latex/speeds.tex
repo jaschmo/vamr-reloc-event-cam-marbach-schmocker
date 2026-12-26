@@ -1,0 +1,14 @@
+% needs \usepackage{booktabs,multirow}
+% GT speed of the RGB camera (rig) at the common query times, central differences over +-10 ms
+\begin{tabular}{lrrrrr}
+\toprule
+sequence & $N$ & \multicolumn{2}{c}{linear speed [m/s]} & \multicolumn{2}{c}{angular speed [$^\circ$/s]} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+ & & median & 95th pct. & median & 95th pct. \\
+\midrule
+00 dark & 97 & 0.64 & 1.18 & 33 & 129 \\
+01 light & 180 & 0.88 & 1.21 & 35 & 175 \\
+08 running & 496 & 0.86 & 2.33 & 48 & 170 \\
+09 ziggy & 135 & 0.74 & 1.20 & 36 & 67 \\
+\bottomrule
+\end{tabular}

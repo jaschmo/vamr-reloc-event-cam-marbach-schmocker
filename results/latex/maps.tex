@@ -1,0 +1,14 @@
+% needs \usepackage{booktabs,multirow}
+% alignment residuals: registered map images with valid GT after the joint Sim(3) + hand-eye fit
+\begin{tabular}{lrrrrrrrr}
+\toprule
+sequence & map images & registered & 3D points & reproj.\ error & \multicolumn{2}{c}{alignment position [cm]} & \multicolumn{2}{c}{alignment rotation [$^\circ$]} \\
+\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+ & & & & [px] & median & max & median & max \\
+\midrule
+00 dark & 104 & 104 & 2072 & 1.34 & 0.53 & 1.25 & 0.36 & 1.21 \\
+01 light & 186 & 184 & 6295 & 1.28 & 0.59 & 25.78 & 0.30 & 3.28 \\
+08 running & 503 & 503 & 11633 & 1.40 & 0.64 & 6.95 & 0.22 & 3.58 \\
+09 ziggy & 138 & 138 & 4412 & 1.28 & 0.61 & 2.40 & 0.45 & 4.03 \\
+\bottomrule
+\end{tabular}

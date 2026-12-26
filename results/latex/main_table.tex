@@ -1,0 +1,41 @@
+% needs \usepackage{booktabs,multirow}
+% run=elias, common queries per sequence, every event method evaluated at the end of its window.
+% max. diff. to Jan: largest |difference| over the three recalls [percentage points] and |difference| of
+% the median position error, vs results/per_sequence/<seq>/comparison.csv (Jan's common query sets:
+% {'00_peanuts_dark': 97, '01_peanuts_light': 179, '08_peanuts_running': 496, '09_ziggy_flying_pieces': 135}). Event frame compared at Jan's
+% convention (mean event time).
+\begin{tabular}{llrrrrrrrr}
+\toprule
+sequence & method & $N$ & \multicolumn{2}{c}{median error} & \multicolumn{3}{c}{recall [\%]} & \multicolumn{2}{c}{max.\ diff.\ to Jan} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}\cmidrule(lr){9-10}
+ & & & [cm] & [$^\circ$] & 2\,cm/1$^\circ$ & 5\,cm/2$^\circ$ & 10\,cm/5$^\circ$ & recall [pp] & median [cm] \\
+\midrule
+\multirow{6}{*}{00 dark} & RGB frames & 97 & 0.50 & 0.36 & 99.0 & 100.0 & 100.0 & 0.0 & 0.03 \\
+ & E2VID & 97 & 0.83 & 0.50 & 97.9 & 100.0 & 100.0 & 0.0 & 0.04 \\
+ & event frame & 97 & 0.74 & 0.52 & 95.9 & 100.0 & 100.0 & 2.1 & 0.05 \\
+ & time surface & 97 & 1.13 & 0.58 & 76.3 & 89.7 & 90.7 & 1.0 & 0.01 \\
+ & high-pass & 97 & 0.83 & 0.51 & 94.8 & 99.0 & 99.0 & 1.0 & 0.01 \\
+ & EI-Nexus & 97 & 1.01 & 0.61 & 79.4 & 96.9 & 97.9 & 2.1 & 0.04 \\
+\midrule
+\multirow{6}{*}{01 light} & RGB frames & 180 & 0.57 & 0.28 & 88.9 & 92.2 & 96.1 & 1.7 & 0.00 \\
+ & E2VID & 180 & 1.35 & 0.51 & 74.4 & 92.2 & 94.4 & 1.5 & 0.05 \\
+ & event frame & 180 & 1.69 & 0.61 & 60.6 & 91.1 & 92.8 & 2.3 & 0.05 \\
+ & time surface & 180 & 1.67 & 0.56 & 53.9 & 84.4 & 87.8 & 3.7 & 0.11 \\
+ & high-pass & 180 & 1.59 & 0.54 & 68.9 & 90.6 & 94.4 & 2.6 & 0.08 \\
+ & EI-Nexus & 180 & 1.05 & 0.52 & 83.9 & 93.3 & 94.4 & 2.7 & 0.03 \\
+\midrule
+\multirow{6}{*}{08 running} & RGB frames & 496 & 0.61 & 0.22 & 98.6 & 100.0 & 100.0 & 0.6 & 0.06 \\
+ & E2VID & 496 & 1.83 & 0.49 & 53.6 & 97.6 & 100.0 & 0.8 & 0.01 \\
+ & event frame & 496 & 2.03 & 0.54 & 47.8 & 92.5 & 98.4 & 1.2 & 0.01 \\
+ & time surface & 496 & 2.19 & 0.51 & 41.5 & 87.9 & 95.6 & 1.4 & 0.06 \\
+ & high-pass & 496 & 1.98 & 0.52 & 48.4 & 95.4 & 99.8 & 0.4 & 0.01 \\
+ & EI-Nexus & 496 & 1.63 & 0.53 & 60.1 & 97.0 & 99.6 & 1.6 & 0.01 \\
+\midrule
+\multirow{6}{*}{09 ziggy} & RGB frames & 135 & 0.53 & 0.44 & 96.3 & 100.0 & 100.0 & 0.0 & 0.04 \\
+ & E2VID & 135 & 2.41 & 0.47 & 27.4 & 100.0 & 100.0 & 1.5 & 0.07 \\
+ & event frame & 135 & 2.53 & 0.64 & 17.0 & 98.5 & 100.0 & 7.4 & 0.07 \\
+ & time surface & 135 & 2.47 & 0.52 & 27.4 & 93.3 & 98.5 & 3.7 & 0.05 \\
+ & high-pass & 135 & 2.53 & 0.50 & 25.2 & 100.0 & 100.0 & 3.0 & 0.02 \\
+ & EI-Nexus & 135 & 2.00 & 0.50 & 46.7 & 100.0 & 100.0 & 5.9 & 0.06 \\
+\bottomrule
+\end{tabular}
