@@ -11,6 +11,7 @@ colorblind-safe colour (Okabe-Ito) and marker per method everywhere.
                                (from speed_bins.csv)
   d) forward_offset.pdf        mean forward (camera z) position error of the good queries
                                (< 5 cm, < 2 deg) per method and sequence
+  e) example_queries.pdf       two example queries of 01 (easy, hard), 17.5 cm x 6 cm, see fig_e
 All run=elias, official calibration, every event method evaluated at the end of its window.
 
 Usage (from the repository root):  python scripts/make_paper_figures.py [--only a,b,c,d]
@@ -103,7 +104,13 @@ def fig_b():
         common = sorted(set.intersection(set(fr.index), *(set(d.index) for d in e.values())))
         for m in EVENT:
             y = [float(np.median(e[(m, n)].loc[common, "t_err_cm"])) for n in ns]
-            rows += [dict(sequence=seq, method=m, n=n, median_t_cm=v, n_queries=len(common)) for n, v in zip(ns, y)]
+            for n, v in zip(ns, y):
+                d = e[(m, n)].loc[common]
+                rows.append(dict(sequence=seq, method=m, n=n, median_t_cm=v,
+                                 median_r_deg=float(np.median(d.r_err_deg)),
+                                 recall_2cm_1deg=100 * float(np.mean((d.t_err_cm < 2) & (d.r_err_deg < 1))),
+                                 recall_5cm_2deg=100 * float(np.mean((d.t_err_cm < 5) & (d.r_err_deg < 2))),
+                                 n_queries=len(common)))
             ax.plot(ns, y, color=METHODS[m][1], marker=METHODS[m][2])
         ax.axhline(np.median(fr.loc[common, "t_err_cm"]), color="k", ls="--", lw=0.8)
         ax.set_xscale("log"); ax.set_yscale("log")
@@ -180,6 +187,75 @@ def fig_d():
                  ).to_csv("results/forward_offset_elias.csv", index=False)
 
 
+def fig_e():
+    """Example queries (01): 2 rows (easy, hard) x 5 columns (map image, RGB frame, E2VID, event frame,
+    EI-Nexus), 17.5 cm x 6 cm. PnP inliers as small dots in one colour, no match lines. Queries chosen
+    as in figure_examples.py (rule in its docstring); map image = the one with the most inliers of the
+    RGB frame. The EI-Nexus column shows the
+    event frame of the SAME window (same events and visualization; EI-Nexus's own inspection images
+    have all its keypoints drawn) with EI-Nexus's inliers."""
+    import pickle
+    import cv2
+    import pycolmap
+    from figure_examples import best_map_image, inlier_obs, pick_queries
+    seq = "01_peanuts_light"
+    cfg = load_config(f"configs/{seq}.yaml")
+    out = cfg["output_dir"]
+    win = event_window(cfg)
+    kinds = [("frames", "RGB frame"), ("e2vid", "E2VID"), ("event_frame", "event frame"), ("einexus_mnn", "EI-Nexus")]
+    d = {}
+    for k, _ in kinds:
+        name = name_of(k, cfg)
+        df = pd.read_csv(out / f"queries_{name}.csv").set_index("frame")
+        with open(out / f"results_{name}.txt_logs.pkl", "rb") as f:
+            d[k] = (name, df, pickle.load(f)["loc"])
+    easy, hard, *_ = pick_queries(d)
+    rec = pycolmap.Reconstruction(out / "sfm")
+    W_IMG = 420                                       # embedded image width [px] (>= 300 dpi at 3.35 cm)
+    sc = W_IMG / 640
+    cm = 1 / 2.54
+    fw, fh = 17.5, 6.0
+    left, gap, top_lab, txt = 0.4, 0.08, 0.32, 0.3
+    cw = (fw - left - 4 * gap) / 5
+    ch = cw * 0.75
+    fig = plt.figure(figsize=(fw * cm, fh * cm))
+    cols = ["map image", "RGB frame", "E2VID", "event frame", "EI-Nexus"]
+    for c, lab in enumerate(cols):
+        fig.text((left + c * (cw + gap) + cw / 2) / fw, 1 - 0.05 / fh, lab, ha="center", va="top")
+    for r, (rowlab, frame) in enumerate((("easy", easy), ("hard", hard))):
+        y0 = fh - top_lab - (r + 1) * ch - r * txt
+        fig.text(0.12 / fw, (y0 + ch / 2) / fh, rowlab, rotation=90, ha="center", va="center")
+        obs = {k: inlier_obs(rec, d[k][2].get(d[k][1].loc[frame, "name"], {})) for k, _ in kinds}
+        # map image: the one with the most inliers of the RGB frame (context only, no match lines;
+        # the max-min rule of figure_examples.py would follow the wrong inliers of a failed method)
+        _, counts = best_map_image(rec, obs)
+        img_id = max(counts, key=lambda i: counts[i]["frames"])
+        map_name = rec.images[img_id].name
+        panels = [("map", cfg["data_dir"] / "images" / map_name, None)]
+        for k, _ in kinds:
+            src = (cfg["data_dir"] / "images" / frame if k == "frames" else
+                   out / query_name("event_frame" if k == "einexus_mnn" else k, win) / "images" / frame)
+            panels.append((k, src, obs[k]))
+        for c, (k, src, ob) in enumerate(panels):
+            ax = fig.add_axes([(left + c * (cw + gap)) / fw, y0 / fh, cw / fw, ch / fh])
+            img = cv2.imread(str(src))
+            img = cv2.cvtColor(cv2.resize(img, (W_IMG, int(480 * sc)), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)
+            ax.imshow(img)
+            if ob:
+                kp = np.array([o[0] for o in ob]) * sc
+                ax.scatter(kp[:, 0], kp[:, 1], s=1.2, c="#56B4E9", linewidths=0)
+            ax.set_xlim(0, W_IMG); ax.set_ylim(480 * sc, 0); ax.axis("off")
+            if k == "map":
+                label = f"map frame {int(Path(map_name).stem.split('_')[-1])}"
+            else:
+                row = d[k][1].loc[frame]
+                label = ("failed" if row.success == 0 else
+                         f"{row.t_err_cm:.1f} cm / {row.r_err_deg:.1f}°, {int(row.num_inliers)} inliers")
+            fig.text((left + c * (cw + gap) + cw / 2) / fw, (y0 - 0.04) / fh, label, ha="center", va="top")
+    save(fig, "example_queries")
+    print(f"[fig e] easy {easy}, hard {hard}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="a,b,c,d")
@@ -189,7 +265,7 @@ def main():
     PREVIEW = args.preview
     OUT.mkdir(parents=True, exist_ok=True)
     for k in args.only.split(","):
-        {"a": fig_a, "b": fig_b, "c": fig_c, "d": fig_d}[k]()
+        {"a": fig_a, "b": fig_b, "c": fig_c, "d": fig_d, "e": fig_e}[k]()
         print(f"[done] figure {k}")
 
 
