@@ -41,7 +41,7 @@ Tested on WSL2 (Ubuntu 24.04), NVIDIA RTX 3050 Ti Laptop GPU.
 3. **E2VID** in `~/rpg_e2vid` (not pip-installable, imported from its folder):
 
        git clone https://github.com/uzh-rpg/rpg_e2vid ~/rpg_e2vid
-       wget "http://rpg.ifi.uzh.ch/data/E2VID/models/E2VID_lightweight.pth.tar" \
+       wget "https://download.ifi.uzh.ch/rpg/web/data/E2VID/models/E2VID_lightweight.pth.tar" \
             -O ~/rpg_e2vid/pretrained/E2VID_lightweight.pth.tar
 
 4. **EI-Nexus** in `~/EI-Nexus_official` (GPL-3.0, imported from its folder, not copied), with
@@ -70,6 +70,21 @@ Tested on WSL2 (Ubuntu 24.04), NVIDIA RTX 3050 Ti Laptop GPU.
    `export VAMR_RUN=elias`). It is the `run` column of `results/results.csv`.
 
 ## Data
+
+Download the four sequences and their calibration from the EDS server (about 9 GB in total,
+08 alone 5.1 GB). The sequence archives have no top folder, so each is unpacked into its own
+folder:
+
+    mkdir -p ~/data/eds && cd ~/data/eds
+    EDS=https://download.ifi.uzh.ch/rpg/eds/dataset
+    wget $EDS/16_calibration/01_calib/01_calib_results.zip
+    unzip -q 01_calib_results.zip -d calib_01
+    for s in 00_peanuts_dark 01_peanuts_light 08_peanuts_running 09_ziggy_flying_pieces; do
+        wget -c $EDS/$s/$s.tgz
+        mkdir -p $s && tar xzf $s.tgz -C $s
+    done
+
+This gives the layout the configs expect:
 
     ~/data/eds/
         calib_01/                     camchain-...kalibr.yaml (calibration of all four sequences)
